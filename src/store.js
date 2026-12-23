@@ -3,6 +3,8 @@ import {api,demo,session,message,time} from './api'
 import {mockPoint,demoIndex} from './demo/gps'
 let cancel=new AbortController(),serial=0,toastTimer
 const pause=(ms=450)=>new Promise(r=>setTimeout(r,ms))
+// DOMException codes (timeout) are numbers.
+const isZoneError=e=>String(e.code).startsWith('Z_')
 const error=(msg,status,code)=>Object.assign(new Error(msg),{status,code})
 export function validateImage(file){
  if(!file.size||file.size>10*1024*1024)throw Error('사진은 한 장에 10MB까지 올릴 수 있어요.')
@@ -15,7 +17,7 @@ export function gps(){
  })
 }
 export const useApp=defineStore('app',{
- state:()=>({user:null,coords:null,zone:null,districts:[],index:-1,posts:[],cursor:null,more:false,busy:false,error:'',notice:'',visit:0,search:'',checking:false,demoAccount:null,scenario:demo?new URLSearchParams(location.search).get('state')||'':'',asked:'',sentQuestion:'',reply:null,tip:'',chatStatus:'',asking:false,remaining:demo?20:null,comments:{}}),
+ state:()=>({user:null,coords:null,zone:null,districts:[],index:-1,posts:[],cursor:null,more:false,busy:false,error:'',notice:'',visit:0,search:'',checking:false,demoAccount:null,scenario:demo?new URLSearchParams(location.search).get('state')||'':'',asked:'',sentQuestion:'',reply:null,tip:'',chatStatus:'',asking:false,remaining:demo?20:null,brief:null,briefBusy:false,briefError:false,comments:{}}),
  getters:{
   area:s=>s.districts[s.index],name(){return this.zone?.zoneName||'현재 동네'},locationReady(){return !!this.coords&&!!this.zone},
   sources(){return this.reply?.posts||(this.reply?.ids||[]).map(id=>this.posts.find(p=>p.postId===id)).filter(Boolean)},
@@ -40,7 +42,7 @@ export const useApp=defineStore('app',{
   },
   toast(t){clearTimeout(toastTimer);this.notice=t;toastTimer=setTimeout(()=>this.notice='',3500)},
   resetAnswer(){serial++;this.asked='';this.sentQuestion='';this.reply=null;this.asking=false;this.tip='';this.chatStatus=''},
-  clearZone(){cancel.abort();cancel=new AbortController();this.visit++;this.resetAnswer();this.search='';this.coords=null;this.zone=null;this.posts=[];this.cursor=null;this.more=false;this.busy=false;this.error=''},
+  clearZone(){cancel.abort();cancel=new AbortController();this.visit++;this.resetAnswer();this.search='';this.coords=null;this.zone=null;this.posts=[];this.cursor=null;this.more=false;this.busy=false;this.error='';this.brief=null;this.briefBusy=false;this.briefError=false},
   async resolvePoint(c){
    if(demo){const i=demoIndex(c);return i<0?{inServiceArea:false}:{inServiceArea:true,zoneId:i+1,zoneName:this.districts[i].name}}
    return api('/locations/current',{guest:!this.user,coords:c})
@@ -97,8 +99,7 @@ export const useApp=defineStore('app',{
    }catch(e){
     // A district change or logout has already cleared this question.
     if(id!==serial)return
-    // DOMException codes (timeout) are numbers.
-    if(String(e.code).startsWith('Z_')){this.clearZone();this.toast(message(e));return}
+    if(isZoneError(e)){this.clearZone();this.toast(message(e));return}
     this.chatStatus=String(e.status||'')
     if(e.status===429){this.remaining=0;this.tip='오늘 질문을 모두 사용했어요'}
     else if(e.status===503)this.tip='지금은 답변을 만들 수 없어요'
@@ -120,7 +121,14 @@ export const useApp=defineStore('app',{
    this.error=''
    try{const r=await this.request('/posts?size=20'+(append?'&cursor='+this.cursor:''));if(rev!==this.visit)return
     this.posts=Array.from(new Map([...(append?this.posts:[]),...r.posts].map(p=>[p.postId,p])).values());this.cursor=r.nextCursor;this.more=r.hasNext&&this.cursor!=null
-   }catch(e){if(rev===this.visit){if(e.code?.startsWith('Z_'))this.clearZone();this.error=message(e)}}finally{if(rev===this.visit)this.busy=false}
+   }catch(e){if(rev===this.visit){if(isZoneError(e))this.clearZone();this.error=message(e)}}finally{if(rev===this.visit)this.busy=false}
+  },
+  async loadBrief(){
+   if(demo||this.briefBusy||!this.locationReady)return
+   const rev=this.visit;this.briefBusy=true;this.briefError=false
+   try{const r=await this.request('/ai/briefing');if(rev===this.visit)this.brief=r}
+   catch(e){if(rev===this.visit){if(isZoneError(e))this.clearZone();else this.briefError=true}}
+   finally{if(rev===this.visit)this.briefBusy=false}
   },
   async post(id){if(!demo)return this.request('/posts/'+id);const p=this.posts.find(p=>p.postId===Number(id));if(!p)throw error('게시글을 찾을 수 없어요.',404);return p},
   async availability(){return demo?{available:!this.until&&this.scenario!=='post-limit',availableAt:this.until||new Date(Date.now()+86400000)}:this.request('/posts/availability')},
