@@ -16,6 +16,7 @@ const zone=zones[h['x-latitude']];if(!zone||!h['x-longitude'])errors.push('위�
 if(name==='locations/current')return r.fulfill(success({inServiceArea:true,...zone}))
 if(name==='posts')return r.fulfill(page([]))
 if(name==='posts/me'){queries.push(u.search);return reply==='hold'?undefined:r.fulfill(reply)}
+if(name==='posts/41/comments')return r.fulfill(success({comments:[]}))
 if(name==='posts/41')return r.fulfill(success({...item(41,'첫 번째 글'),zoneName:'성동구',imageUrls:[],mine:true}))
 errors.push(name);return r.abort()})
 const click=name=>p.getByRole('button',{name,exact:true}).click(),text=t=>p.getByText(t,{exact:true}).waitFor()

@@ -13,10 +13,11 @@ if(name==='ai/briefing')return ok({summary:'브리핑',generatedAt:'2026-12-21T1
 if(name==='posts')return ok({posts:[item],hasNext:false,nextCursor:null})
 if(name==='posts/23')return ok({...item,zoneName:'성동구',imageUrls:[],mine:false})
 if(name==='posts/23/comments'&&req.method()==='POST')return ok({commentId:3});
+if(name==='posts/23/comments')return ok({comments:[]});
 errors.push(name);return r.abort()})
 await p.goto('http://localhost:3000/');await p.locator('[type=email]').fill('test@example.org');await p.locator('[type=password]').fill('example-password');
 await p.getByRole('button',{name:'로그인',exact:true}).click();await p.getByRole('button',{name:'현재 위치 확인',exact:true}).click();await p.locator('.postrow').first().waitFor();await p.getByRole('button',{name:'현재 위치 다시 확인'}).click();await p.locator('.location-trigger').filter({hasText:'성동구'}).waitFor();assert.equal(new URL(p.url()).pathname,'/');await p.locator('.postrow a').click();await p.locator('.fulltext').waitFor();assert.equal(await p.locator('.fulltext').innerText(),item.content)
-await p.getByRole('textbox',{name:'댓글',exact:true}).fill('댓글 API 연동');await p.getByRole('button',{name:'댓글 등록'}).click();await p.getByText('댓글을 등록했어요. 댓글 목록 조회 기능은 준비 중이에요.').waitFor()
+await p.getByRole('textbox',{name:'댓글',exact:true}).fill('댓글 API 연동');await p.getByRole('button',{name:'댓글 등록'}).click();await p.getByText('댓글을 등록했어요.').waitFor()
 await p.getByRole('button',{name:'뒤로 가기'}).click();await p.getByRole('link',{name:'MY',exact:true}).click();await p.getByRole('button',{name:'로그아웃',exact:true}).click();await p.getByRole('dialog').getByRole('button',{name:'로그아웃',exact:true}).click();await p.locator('[type=email]').waitFor()
 assert.deepEqual(errors,[]);assert.equal(calls.filter(c=>c==='auth/reissue').length,1);assert(calls.includes('locations/current'));assert(calls.includes('posts/23/comments'));console.log('Mock API login, token rotation, current GPS, feed, detail, comment create, logout passed',calls)
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)})

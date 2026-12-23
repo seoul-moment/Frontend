@@ -48,9 +48,9 @@ Node.js 22.12 이상에서 아래 명령을 사용한다. 처음 실행할 때�
 
 ## 실제 API 연동
 
-기존 API의 로그인·가입·재발급·내 정보·피드·상세·게시글 작성/수정/삭제·이미지 업로드·댓글 작성·계정 변경/탈퇴·AI 추천 질문·AI 브리핑·내가 쓴 글·등록 동네 변경·인기순·검색·인기 장소를 연결한다. 서버에서 빈 피드도 정확한 구를 표시할 수 있도록 기존 백엔드의 Zone 판정기와 공개 경로를 이용한 GET `/api/v1/locations/current`를 추가했다. 응답 데이터는 `{inServiceArea, zoneId, zoneName}` 이다. 해당 변경을 포함한 백엔드를 실행해야 한다.
+기존 API의 로그인·가입·재발급·내 정보·피드·상세·게시글 작성/수정/삭제·이미지 업로드·댓글 목록/작성/수정/삭제·좋아요·계정 변경/탈퇴·AI 추천 질문·AI 브리핑·내가 쓴 글·등록 동네 변경·인기순·검색·인기 장소를 연결한다. 서버에서 빈 피드도 정확한 구를 표시할 수 있도록 기존 백엔드의 Zone 판정기와 공개 경로를 이용한 GET `/api/v1/locations/current`를 추가했다. 응답 데이터는 `{inServiceArea, zoneId, zoneName}` 이다. 해당 변경을 포함한 백엔드를 실행해야 한다.
 
-인기 주제 집계, 댓글 목록/삭제 및 좋아요 변경은 기존 백엔드에 구현된 API가 없어 시연 모드에서만 예시 기능을 제공한다. 운영에서는 준비 상태를 표시하거나 미지원 동작을 비활성화한다. 운영 빌드에는 시연 사진 및 가상 답변이 포함되지 않는다. 회원가입에서 프로필 사진을 선택하면 계정 생성 직후 기존 로그인·이미지 업로드·프로필 변경 API를 호출해 등록하고 임시 세션을 종료한다. 사진 등록만 실패한 경우 계정은 생성 상태를 유지하며 팝업으로 MY에서 다시 등록할 수 있음을 안내한다.
+인기 주제 집계는 기존 백엔드에 구현된 API가 없어 시연 모드에서만 예시 기능을 제공하고, 운영에서는 표시하지 않는다. 운영 빌드에는 시연 사진 및 가상 답변이 포함되지 않는다. 회원가입에서 프로필 사진을 선택하면 계정 생성 직후 기존 로그인·이미지 업로드·프로필 변경 API를 호출해 등록하고 임시 세션을 종료한다. 사진 등록만 실패한 경우 계정은 생성 상태를 유지하며 팝업으로 MY에서 다시 등록할 수 있음을 안내한다.
 
 AI 추천은 POST `/api/v1/ai/questions`로 질문하고 응답의 `posts`를 추천 근거로 표시한다. 남은 질문 횟수는 조회 API가 없어 첫 답변을 받은 후 표시한다. 횟수 초과(429), 답변 실패(503), 요청 시간 초과(16초)는 각각 안내한다.
 
@@ -62,13 +62,15 @@ MY의 내가 쓴 글은 GET `/api/v1/posts/me`로 현재 위치한 구에서 쓴
 
 홈의 인기순은 GET `/api/v1/posts?sort=POPULAR`, 탐색의 검색은 GET `/api/v1/posts?keyword=`로 현재 구 전체 글을 불러온다. 검색은 글 본문만 대상으로 하며 검색어는 최대 50자이다. 인기 장소는 GET `/api/v1/ai/popular-places`의 이름과 글 수를 표시하고, 선택하면 그 이름으로 검색한다.
 
+게시글 상세의 댓글은 GET·POST `/api/v1/posts/{postId}/comments`, PATCH·DELETE `/api/v1/comments/{commentId}`, 좋아요는 POST `/api/v1/posts/{postId}/likes`를 호출하고, 바뀐 좋아요와 댓글 수를 피드에도 반영한다. 원 댓글을 삭제하면 답글도 함께 삭제된다. 댓글 응답에 `residentType`이 없으면 주민/방문객 뱃지를 표시하지 않는다.
+
 좌표, 인증 토큰은 메모리에만 저장한다. 위치 변경 시 이전 구의 요청을 취소하고 피드·AI 답변·검색어를 비운다. 실제 구 판정과 글 참여 권한은 서버에서 결정한다.
 
 마스코트 자산 경로는 `src/assets/mascot.webp`이다. 원본 첨부 다운로드의 DNS 오류로 사용자의 노란 해태 이미지를 참고해 생성한 임시 자산을 사용했다. 원본 파일을 확보하면 같은 경로에 넣고 다시 빌드하면 된다.
 
 ## 검증
 
-`npm run standalone`, `npm run build` 후 Playwright와 Chrome 환경에서 `node tests/demo.cjs`, `node tests/api.cjs`, `node tests/chat.cjs`, `node tests/briefing.cjs`, `node tests/my-posts.cjs`, `node tests/my-zone.cjs`, `node tests/explore.cjs`, `node tests/signup-profile.cjs`를 실행한다. API 테스트는 모의 서버 응답으로 경로, 인증 및 GPS 헤더, 댓글 작성 및 AI 질문·브리핑, 내가 쓴 글, 등록 동네 변경, 인기순·검색·인기 장소 흐름을 검증하며 외부 API에 요청하지 않는다. 실제 서버 통합 테스트는 Gradle 다운로드가 가능한 환경에서 실행해야 한다.
+`npm run standalone`, `npm run build` 후 Playwright와 Chrome 환경에서 `node tests/demo.cjs`, `node tests/api.cjs`, `node tests/chat.cjs`, `node tests/briefing.cjs`, `node tests/my-posts.cjs`, `node tests/my-zone.cjs`, `node tests/explore.cjs`, `node tests/comments.cjs`, `node tests/signup-profile.cjs`를 실행한다. API 테스트는 모의 서버 응답으로 경로, 인증 및 GPS 헤더, 댓글·좋아요, AI 질문·브리핑, 내가 쓴 글, 등록 동네 변경, 인기순·검색·인기 장소 흐름을 검증하며 외부 API에 요청하지 않는다. 실제 서버 통합 테스트는 Gradle 다운로드가 가능한 환경에서 실행해야 한다.
 
 Lucide 아이콘 라이선스는 public/lucide-LICENSE.txt에 있다.
 
