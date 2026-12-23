@@ -62,7 +62,7 @@ MY의 내가 쓴 글은 GET `/api/v1/posts/me`로 현재 위치한 구에서 쓴
 
 등록 동네는 PATCH·DELETE `/api/v1/members/me/zone`으로 현재 위치한 구 또는 서울 비거주로 변경한다. 30일 제한에 걸리면 응답의 `availableAt`으로 다음 변경 가능 일시를 안내한다.
 
-홈의 인기순은 GET `/api/v1/posts?sort=POPULAR`, 탐색의 검색은 GET `/api/v1/posts?keyword=`로 현재 구 전체 글을 불러온다. 검색은 글 본문만 대상으로 하며 검색어는 최대 50자이다. 인기 장소는 GET `/api/v1/ai/popular-places`의 이름과 글 수를 표시하고, 선택하면 그 이름으로 검색한다. 검색 결과는 다른 화면에 다녀와도 유지하며, 글이나 프로필을 바꾼 뒤에는 새로 검색한다. 검색창에서 엔터를 누르면 같은 검색어로 다시 검색한다.
+홈의 인기순은 GET `/api/v1/posts?sort=POPULAR`(선택한 정렬은 다른 화면에 다녀와도 유지하며 구가 바뀌면 최신순으로 돌아간다), 탐색의 검색은 GET `/api/v1/posts?keyword=`로 현재 구 전체 글을 불러온다. 검색은 글 본문만 대상으로 하며 검색어는 최대 50자이다. 인기 장소는 GET `/api/v1/ai/popular-places`의 이름과 글 수를 표시하고, 선택하면 그 이름으로 검색한다. 검색 결과는 다른 화면에 다녀와도 유지하며, 글이나 프로필을 바꾼 뒤에는 새로 검색한다. 검색창에서 엔터를 누르면 같은 검색어로 다시 검색한다.
 
 게시글 상세의 댓글은 GET·POST `/api/v1/posts/{postId}/comments`, PATCH·DELETE `/api/v1/comments/{commentId}`, 좋아요는 POST `/api/v1/posts/{postId}/likes`를 호출하고, 바뀐 좋아요와 댓글 수를 피드에도 반영한다. 원 댓글을 삭제하면 답글도 함께 삭제된다. 댓글 응답에 `residentType`이 없으면 주민/방문객 뱃지를 표시하지 않는다.
 
@@ -72,7 +72,7 @@ MY의 내가 쓴 글은 GET `/api/v1/posts/me`로 현재 위치한 구에서 쓴
 
 ## 검증
 
-`npm run standalone`, `npm run build` 후 Playwright와 Chrome 환경에서 `node tests/demo.cjs`, `node tests/api.cjs`, `node tests/chat.cjs`, `node tests/briefing.cjs`, `node tests/my-posts.cjs`, `node tests/my-zone.cjs`, `node tests/explore.cjs`, `node tests/search-keep.cjs`, `node tests/comments.cjs`, `node tests/signup-profile.cjs`, `node tests/profile-photo.cjs`를 실행한다. API 테스트는 모의 서버 응답으로 경로, 인증 및 GPS 헤더, 댓글·좋아요, AI 질문·브리핑, 내가 쓴 글, 등록 동네 변경, 인기순·검색·인기 장소 흐름을 검증하며 외부 API에 요청하지 않는다. 실제 서버 통합 테스트는 Gradle 다운로드가 가능한 환경에서 실행해야 한다.
+`npm run standalone`, `npm run build` 후 Playwright와 Chrome 환경에서 `node tests/demo.cjs`, `node tests/api.cjs`, `node tests/chat.cjs`, `node tests/briefing.cjs`, `node tests/my-posts.cjs`, `node tests/my-zone.cjs`, `node tests/explore.cjs`, `node tests/search-keep.cjs`, `node tests/feed-sort.cjs`, `node tests/comments.cjs`, `node tests/signup-profile.cjs`, `node tests/profile-photo.cjs`를 실행한다. API 테스트는 모의 서버 응답으로 경로, 인증 및 GPS 헤더, 댓글·좋아요, AI 질문·브리핑, 내가 쓴 글, 등록 동네 변경, 인기순·검색·인기 장소 흐름을 검증하며 외부 API에 요청하지 않는다. 실제 서버 통합 테스트는 Gradle 다운로드가 가능한 환경에서 실행해야 한다.
 
 Lucide 아이콘 라이선스는 public/lucide-LICENSE.txt에 있다.
 
