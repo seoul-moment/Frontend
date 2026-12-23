@@ -1,25 +1,12 @@
 <script setup>
-import {computed,ref,watch} from 'vue'
-import {useApp,isZoneError} from './store'
-import {demo,message} from './api'
+import {computed,watch} from 'vue'
+import {useApp} from './store'
+import {demo} from './api'
+import {usePostList} from './postList'
 import PostCard from './PostCard.vue'
-const a=useApp(),posts=ref([]),cursor=ref(null),more=ref(false),busy=ref(false),err=ref('')
+const a=useApp(),{posts,more,busy,error:err,load,reset}=usePostList(()=>'/posts/me?size=20')
 const shown=computed(()=>demo?a.posts.filter(p=>p.mine):posts.value)
-async function load(append=false){
- if(busy.value)return
- const rev=a.visit;busy.value=true;err.value=''
- try{
-  const r=await a.request('/posts/me?size=20'+(append?'&cursor='+cursor.value:''))
-  if(rev!==a.visit)return
-  posts.value=append?[...posts.value,...r.posts]:r.posts;cursor.value=r.nextCursor;more.value=r.hasNext&&r.nextCursor!=null
- }catch(e){if(rev===a.visit){if(isZoneError(e))a.clearZone();else err.value=message(e)}}
- finally{if(rev===a.visit)busy.value=false}
-}
-// Losing or changing the district cancels the old request in the store.
-watch(()=>a.zone?.zoneId,id=>{
- posts.value=[];cursor.value=null;more.value=false;busy.value=false;err.value=''
- if(id&&!demo)load()
-},{immediate:true})
+watch(()=>a.zone?.zoneId,id=>{reset();if(id&&!demo)load()},{immediate:true})
 </script>
 <template><div>
  <div v-if="!demo&&!a.locationReady" class="state-block"><span class="state-icon"><I n="MapPin" s="26"/></span><h2>현재 위치를 확인해 주세요</h2><p>현재 위치한 구에서 쓴 글을 보여드려요.</p><RouterLink class="primary" :to="{path:'/location',query:{next:'/me/posts'}}">위치 확인하기</RouterLink></div>

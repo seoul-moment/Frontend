@@ -15,6 +15,7 @@ if(name==='members/me')return r.fulfill(success({memberId:2,email:'test@example.
 const zone=zones[h['x-latitude']];if(!zone||!h['x-longitude'])errors.push('위치 헤더 '+name)
 if(name==='locations/current')return r.fulfill(success({inServiceArea:true,...zone}))
 if(name==='posts'){if(feed==='hold')return;return r.fulfill(success({posts:[item],hasNext:false,nextCursor:null}))}
+if(name==='ai/popular-places')return r.fulfill(success({places:[]}))
 if(name==='ai/briefing'){count++;if(reply==='hold'){held=r;return}return r.fulfill(reply)}
 errors.push(name);return r.abort()})
 const click=name=>p.getByRole('button',{name,exact:true}).click(),link=name=>p.getByRole('link',{name,exact:true}).click(),text=t=>p.getByText(t,{exact:true}).waitFor()

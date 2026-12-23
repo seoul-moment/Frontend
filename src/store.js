@@ -17,7 +17,7 @@ export function gps(){
  })
 }
 export const useApp=defineStore('app',{
- state:()=>({user:null,coords:null,zone:null,districts:[],index:-1,posts:[],cursor:null,more:false,busy:false,error:'',notice:'',visit:0,search:'',checking:false,demoAccount:null,scenario:demo?new URLSearchParams(location.search).get('state')||'':'',asked:'',sentQuestion:'',reply:null,tip:'',chatStatus:'',asking:false,remaining:demo?20:null,brief:null,briefBusy:false,briefError:false,comments:{}}),
+ state:()=>({user:null,coords:null,zone:null,districts:[],index:-1,posts:[],cursor:null,more:false,busy:false,error:'',notice:'',visit:0,search:'',checking:false,demoAccount:null,scenario:demo?new URLSearchParams(location.search).get('state')||'':'',asked:'',sentQuestion:'',reply:null,tip:'',chatStatus:'',asking:false,remaining:demo?20:null,brief:null,briefBusy:false,briefError:false,places:null,placesBusy:false,placesError:false,comments:{}}),
  getters:{
   area:s=>s.districts[s.index],name(){return this.zone?.zoneName||'현재 동네'},locationReady(){return !!this.coords&&!!this.zone},
   sources(){return this.reply?.posts||(this.reply?.ids||[]).map(id=>this.posts.find(p=>p.postId===id)).filter(Boolean)},
@@ -42,7 +42,7 @@ export const useApp=defineStore('app',{
   },
   toast(t){clearTimeout(toastTimer);this.notice=t;toastTimer=setTimeout(()=>this.notice='',3500)},
   resetAnswer(){serial++;this.asked='';this.sentQuestion='';this.reply=null;this.asking=false;this.tip='';this.chatStatus=''},
-  clearZone(){cancel.abort();cancel=new AbortController();this.visit++;this.resetAnswer();this.search='';this.coords=null;this.zone=null;this.posts=[];this.cursor=null;this.more=false;this.busy=false;this.error='';this.brief=null;this.briefBusy=false;this.briefError=false},
+  clearZone(){cancel.abort();cancel=new AbortController();this.visit++;this.resetAnswer();this.search='';this.coords=null;this.zone=null;this.posts=[];this.cursor=null;this.more=false;this.busy=false;this.error='';this.brief=null;this.briefBusy=false;this.briefError=false;this.places=null;this.placesBusy=false;this.placesError=false},
   async resolvePoint(c){
    if(demo){const i=demoIndex(c);return i<0?{inServiceArea:false}:{inServiceArea:true,zoneId:i+1,zoneName:this.districts[i].name}}
    return api('/locations/current',{guest:!this.user,coords:c})
@@ -129,6 +129,13 @@ export const useApp=defineStore('app',{
    try{const r=await this.request('/ai/briefing');if(rev===this.visit)this.brief=r}
    catch(e){if(rev===this.visit){if(isZoneError(e))this.clearZone();else this.briefError=true}}
    finally{if(rev===this.visit)this.briefBusy=false}
+  },
+  async loadPlaces(){
+   if(demo||this.placesBusy||!this.locationReady)return
+   const rev=this.visit;this.placesBusy=true;this.placesError=false
+   try{const r=await this.request('/ai/popular-places');if(rev===this.visit)this.places=r.places}
+   catch(e){if(rev===this.visit){if(isZoneError(e))this.clearZone();else this.placesError=true}}
+   finally{if(rev===this.visit)this.placesBusy=false}
   },
   async post(id){if(!demo)return this.request('/posts/'+id);const p=this.posts.find(p=>p.postId===Number(id));if(!p)throw error('게시글을 찾을 수 없어요.',404);return p},
   async availability(){return demo?{available:!this.until&&this.scenario!=='post-limit',availableAt:this.until||new Date(Date.now()+86400000)}:this.request('/posts/availability')},
