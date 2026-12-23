@@ -30,7 +30,7 @@ const click=name=>p.getByRole('button',{name,exact:true}).click(),text=t=>p.getB
 const write=async t=>{await p.getByRole('textbox',{name:'댓글',exact:true}).fill(t);await click('댓글 등록')}
 
 // 댓글을 불러오지 못해도 글은 보이고, 다시 불러올 수 있다.
-await p.goto('http://localhost:3000/');await p.locator('[type=email]').fill('test@example.org');await p.locator('[type=password]').fill('example-password');await click('로그인');await p.locator('.postrow a').click()
+await p.goto('http://localhost:3000/');await p.locator('[type=email]').fill('test@example.org');await p.locator('[type=password]').fill('example-password');await click('로그인');await p.locator('.post-link').click()
 const postSkeleton=p.getByRole('status',{name:'게시글을 불러오고 있어요'}),commentsSkeleton=p.getByRole('status',{name:'댓글을 불러오고 있어요'})
 await postSkeleton.waitFor();await commentsSkeleton.waitFor()
 assert.equal(await postSkeleton.evaluate(el=>getComputedStyle(el).animationDuration),'2s');assert.equal(await commentsSkeleton.evaluate(el=>getComputedStyle(el).animationDuration),'2s')
@@ -78,6 +78,6 @@ await heart.click();await heart.filter({hasText:'5'}).waitFor();assert.equal(awa
 like=failed;await heart.click();await p.locator('.toast').filter({hasText:'잠시 후 다시 시도해 주세요.'}).waitFor();assert.equal(await heart.getAttribute('aria-pressed'),'true');assert.equal((await heart.innerText()).trim(),'5')
 
 // 피드로 돌아가면 바뀐 좋아요와 댓글 수가 보인다.
-list=success({comments:[]});await click('뒤로 가기');assert.equal((await p.locator('.postrow .counts').innerText()).replace(/\s+/g,' ').trim(),'5 2');await p.locator('.postrow a').click();await text('첫 댓글을 남겨 보세요.')
+list=success({comments:[]});await click('뒤로 가기');assert.equal((await p.locator('.postrow .counts').innerText()).replace(/\s+/g,' ').trim(),'5 2');await p.locator('.post-link').click();await text('첫 댓글을 남겨 보세요.')
 assert.deepEqual(errors,[]);console.log('Mock API comments, replies, badges, edit, delete, likes and feed counts passed')
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)})
