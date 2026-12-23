@@ -15,10 +15,10 @@ export function gps(){
  })
 }
 export const useApp=defineStore('app',{
- state:()=>({user:null,coords:null,zone:null,districts:[],index:-1,posts:[],cursor:null,more:false,busy:false,error:'',notice:'',visit:0,search:'',checking:false,demoAccount:null,scenario:demo?new URLSearchParams(location.search).get('state')||'':'',asked:'',sentQuestion:'',reply:null,tip:'',chatStatus:'',asking:false,remaining:20,comments:{}}),
+ state:()=>({user:null,coords:null,zone:null,districts:[],index:-1,posts:[],cursor:null,more:false,busy:false,error:'',notice:'',visit:0,search:'',checking:false,demoAccount:null,scenario:demo?new URLSearchParams(location.search).get('state')||'':'',asked:'',sentQuestion:'',reply:null,tip:'',chatStatus:'',asking:false,remaining:demo?20:null,comments:{}}),
  getters:{
   area:s=>s.districts[s.index],name(){return this.zone?.zoneName||'현재 동네'},locationReady(){return !!this.coords&&!!this.zone},
-  sources(){return (this.reply?.ids||[]).map(id=>this.posts.find(p=>p.postId===id)).filter(Boolean)},
+  sources(){return this.reply?.posts||(this.reply?.ids||[]).map(id=>this.posts.find(p=>p.postId===id)).filter(Boolean)},
   until(){const p=this.posts.find(p=>p.mine);return demo&&p&&Date.now()-Date.parse(p.createdAt)<86400000?new Date(Date.parse(p.createdAt)+86400000):null},
  },
  actions:{
@@ -77,8 +77,9 @@ export const useApp=defineStore('app',{
    }catch(e){if(v===this.visit)this.clearZone();throw e}
   },
   async ask(){
-   if(this.asking||!this.asked.trim()||!demo)return
+   if(this.asking||!this.asked.trim())return
    this.sentQuestion=this.asked.trim();this.tip='';this.reply=null;this.chatStatus=''
+   if(!demo)return this.askServer()
    if(this.remaining===0||this.scenario==='ai-limit'){this.remaining=0;this.chatStatus='429';this.tip='오늘 질문을 모두 사용했어요';return}
    const id=++serial;this.asking=true;await pause(750);if(id!==serial)return;this.asking=false
    if(this.scenario==='ai-error'){this.scenario='';this.chatStatus='503';this.tip='답변이 늦어지고 있어요';return}
@@ -87,12 +88,30 @@ export const useApp=defineStore('app',{
    this.reply=this.scenario==='ai-no-evidence'||!result?{title:'추천할 만한 글이 없어요',detail:'최근 '+this.name+' 글에서 질문에 맞는 근거를 찾지 못했어요. 다른 질문을 해보세요.',ids:[]}:result
    if(this.scenario==='ai-removed')this.reply={...this.reply,ids:[-1]}
   },
+  async askServer(){
+   const id=++serial;this.asking=true
+   try{
+    const r=await this.request('/ai/questions',{method:'POST',body:{question:this.sentQuestion}})
+    if(id!==serial)return
+    this.reply={title:r.title,detail:r.description,posts:r.posts};this.remaining=r.remainingCount
+   }catch(e){
+    // A district change or logout has already cleared this question.
+    if(id!==serial)return
+    // DOMException codes (timeout) are numbers.
+    if(String(e.code).startsWith('Z_')){this.clearZone();this.toast(message(e));return}
+    this.chatStatus=String(e.status||'')
+    if(e.status===429){this.remaining=0;this.tip='오늘 질문을 모두 사용했어요'}
+    else if(e.status===503)this.tip='지금은 답변을 만들 수 없어요'
+    else if(e.name==='TimeoutError')this.tip='답변이 늦어지고 있어요'
+    else this.tip=message(e)||'답변을 받지 못했어요'
+   }finally{if(id===serial)this.asking=false}
+  },
   async login(email,password){
    if(demo){await pause();if(this.scenario==='login-error'||password==='wrongpass'){this.scenario='';throw error('이메일 또는 비밀번호를 확인해 주세요.',401)}const data=await import('./demo/data');this.user=this.demoAccount?.email===email?{...this.demoAccount}:{...data.me,email:email||data.me.email};this.districts=data.districts;return}
    const t=await api('/auth/login',{guest:true,method:'POST',body:{email,password}});session(t)
    try{this.user=await api('/members/me')}catch(e){session(null);throw e}
   },
-  async logout(remote=true){try{if(remote&&!demo)await api('/auth/logout',{method:'POST'})}catch{this.toast('서버 로그아웃을 확인하지 못했어요.')}finally{session(null);this.clearZone();this.notice='';this.user=null}},
+  async logout(remote=true){try{if(remote&&!demo)await api('/auth/logout',{method:'POST'})}catch{this.toast('서버 로그아웃을 확인하지 못했어요.')}finally{session(null);this.clearZone();if(!demo)this.remaining=null;this.notice='';this.user=null}},
   request(path,opts={}){return api(path,{...opts,coords:this.coords,signal:cancel.signal})},
   async feed(append=false){
    if(this.busy||!this.locationReady)return
