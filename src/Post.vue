@@ -5,9 +5,10 @@ import {time,message,demo} from './api'
 import {useRouter,useRoute} from 'vue-router'
 import PageTitle from './PageTitle.vue'
 import ImageGallery from './ImageGallery.vue'
+import LikeButton from './LikeButton.vue'
 import DetailSkeleton from './DetailSkeleton.vue'
 const a=useApp(),router=useRouter(),route=useRoute(),p=ref(),err=ref(''),status=ref(0),busy=ref(false),content=ref(''),reply=ref(null),editing=ref(null),modal=ref(''),target=ref(null),input=ref()
-const loaded=ref([]),commentsBusy=ref(false),commentsError=ref(''),liking=ref(false)
+const loaded=ref([]),commentsBusy=ref(false),commentsError=ref('')
 const comments=computed(()=>!demo?loaded.value:p.value?a.listComments(p.value):[])
 const ordered=computed(()=>comments.value.filter(c=>!c.parent).flatMap(c=>[c,...comments.value.filter(x=>x.parent===c.id)]))
 const previewHasImage=computed(()=>a.posts.some(post=>String(post.postId)===String(route.params.id)&&(post.imageCount>0||post.imageUrls?.length>0)))
@@ -22,7 +23,6 @@ async function loadComments(){
  catch(e){if(id===latest)commentsError.value=message(e)}
  finally{if(id===latest)commentsBusy.value=false}
 }
-async function like(){if(liking.value)return;liking.value=true;try{await a.toggleLike(p.value)}catch(e){const text=message(e);if(text)a.toast(text)}finally{liking.value=false}}
 function photoOf(c){const url=demo?c.mine&&a.user.profileImageUrl:c.image;return url!=='/images/default-profile.png'&&url}
 let draft=''
 // Editing borrows the composer; the unfinished comment comes back afterwards.
@@ -42,7 +42,7 @@ async function remove(){busy.value=true;try{if(modal.value==='delete'){await a.r
    <div class="row by"><span class="person" :class="{visitor:p.residentType==='VISITOR'}"><img v-if="p.authorProfileImageUrl&&p.authorProfileImageUrl!=='/images/default-profile.png'" :src="p.authorProfileImageUrl" alt=""/><I v-else n="UserRound" s="18"/></span><b>{{p.authorNickname}}</b><span class="role" :class="{visitor:p.residentType==='VISITOR'}">{{p.residentType==='RESIDENT'?'주민':'방문객'}}</span><time>{{time(p.createdAt)}}</time><small v-if="p.edited">수정됨</small><button v-if="p.mine" class="icon-button push" aria-label="내 글 더보기" @click="modal='menu'"><I n="Ellipsis"/></button></div>
    <p class="fulltext">{{p.content}}</p>
    <ImageGallery v-if="p.imageUrls?.length" :images="p.imageUrls"/>
-   <div class="counts"><button :aria-pressed="!!p.liked" :disabled="liking" :class="{liked:p.liked}" @click="like" aria-label="좋아요"><I n="Heart" s="19"/> {{p.likeCount}}</button><span><I n="MessageCircle" s="19"/> {{p.commentCount??comments.length}}</span></div>
+   <div class="counts"><LikeButton :p="p"/><span><I n="MessageCircle" s="19"/> {{p.commentCount??comments.length}}</span></div>
   </article>
   <div class="comments page" :aria-busy="commentsPending"><h2>댓글 {{p&&!commentsPending&&(demo||comments.length)?comments.length:''}}</h2>
    <div v-if="commentsError"><p class="error">{{commentsError}}</p><button class="textbtn" @click="loadComments">댓글 다시 불러오기</button></div>
