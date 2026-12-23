@@ -9,6 +9,7 @@ if(name==='auth/login')return ok({accessToken:'token1',refreshToken:'refresh1'})
 if(name==='members/me')return ok({memberId:2,email:'test@example.org',nickname:'테스트',zone:'성동구'});if(name==='auth/logout')return ok(null);
 if(h['x-latitude']!=='37.5'||h['x-longitude']!=='127.01')errors.push('위치 헤더')
 if(name==='locations/current')return ok({inServiceArea:true,zoneId:3,zoneName:'성동구'})
+if(name==='ai/briefing')return ok({summary:'브리핑',generatedAt:'2026-12-21T11:15:00+09:00'})
 if(name==='posts')return ok({posts:[item],hasNext:false,nextCursor:null})
 if(name==='posts/23')return ok({...item,zoneName:'성동구',imageUrls:[],mine:false})
 if(name==='posts/23/comments'&&req.method()==='POST')return ok({commentId:3});

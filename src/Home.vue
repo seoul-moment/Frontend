@@ -1,12 +1,14 @@
 <script setup>
-import {computed,onMounted,ref} from 'vue'
+import {computed,onMounted,ref,watch} from 'vue'
 import {useApp} from './store'
-import {demo} from './api'
+import {demo,time} from './api'
 import Mascot from './Mascot.vue'
 import PostCard from './PostCard.vue'
 const a=useApp(), sort=ref('recent')
 const shown=computed(()=>sort.value==='popular'?[...a.posts].sort((p,q)=>q.likeCount-p.likeCount):a.posts)
 onMounted(()=>{if(!a.posts.length&&!a.busy&&!a.error)a.feed()})
+// Refresh on every visit and whenever the district changes.
+watch(()=>a.zone?.zoneId,id=>{if(id)a.loadBrief()},{immediate:true})
 </script>
 <template><section class="home">
  <div class="pad">
@@ -14,7 +16,10 @@ onMounted(()=>{if(!a.posts.length&&!a.busy&&!a.error)a.feed()})
   <div class="brief" v-if="demo&&a.scenario!=='brief-error'">
    <Mascot :size="76"/><div><h2>AI 동네 브리핑</h2><p>{{a.scenario==='empty'?'아직 동네에 올라온 이야기가 없어요.':a.area?.summary?.join(' ')||'아직 동네에 올라온 이야기가 없어요.'}}</p><RouterLink to="/ask" class="textbtn">설이에게 물어보기 <I n="ArrowRight" s="15"/></RouterLink></div>
   </div>
-  <div v-else class="brief-error"><b>{{demo?'브리핑을 불러오지 못했어요.':'AI 동네 브리핑 준비 중'}}</b><p>{{demo?'동네 글은 계속 볼 수 있어요.':'현재 구의 글을 먼저 확인해 보세요.'}}</p><button v-if="demo" class="textbtn" @click="a.scenario=''">다시 시도</button></div>
+  <div v-else-if="!demo&&(a.brief||!a.briefError)" class="brief" :aria-busy="a.briefBusy">
+   <Mascot :size="76"/><div><h2>AI 동네 브리핑</h2><p role="status">{{a.brief?.summary||'동네 글을 읽고 있어요.'}}</p><small v-if="a.brief" class="muted">{{time(a.brief.generatedAt)}} 기준</small><div><RouterLink to="/ask" class="textbtn">설이에게 물어보기 <I n="ArrowRight" s="15"/></RouterLink></div></div>
+  </div>
+  <div v-else class="brief-error"><b>브리핑을 불러오지 못했어요.</b><p>동네 글은 계속 볼 수 있어요.</p><button class="textbtn" @click="demo?a.scenario='':a.loadBrief()">다시 시도</button></div>
  </div>
  <div class="sort-tabs"><button :class="{selected:sort==='recent'}" @click="sort='recent'">최신순</button><button v-if="demo" :class="{selected:sort==='popular'}" @click="sort='popular'">인기순</button></div>
  <div v-if="a.busy&&!a.posts.length" class="skeletons" role="status" aria-label="동네 글 불러오는 중"><div v-for="i in 2" :key="i" class="skeleton-post"><span/><span/><span/></div></div>
