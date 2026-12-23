@@ -44,7 +44,7 @@ async function save(){if(busy.value)return;if(!content.value.trim()||count.value
  <div class="row by"><span class="person"><img v-if="a.user.profileImageUrl&&a.user.profileImageUrl!=='/images/default-profile.png'" :src="a.user.profileImageUrl" alt=""/><I v-else n="UserRound" s="18"/></span><b>{{a.user.nickname}}</b><span class="role" :class="{visitor:a.user.zone!==zone}">{{a.user.zone===zone?'주민':'방문객'}}</span></div>
  <p v-if="!ready&&!error" class="loading-line">글쓰기 가능 여부를 확인하고 있어요.</p>
  <template v-if="ready">
- <textarea v-model="content" :disabled="busy" rows="6" placeholder="이 동네의 지금을 들려주세요." aria-label="게시글 본문" class="editor-body"/><small class="align-right" :class="{error:count>1000}">{{count}} / 1,000자</small>
+ <textarea v-model="content" :disabled="busy" rows="6" placeholder="이 동네의 지금을 들려주세요." aria-label="게시글 본문" class="editor-body" @keydown.shift.enter.stop/><small class="align-right" :class="{error:count>1000}">{{count}} / 1,000자</small>
  <b class="label">사진 {{files.length}} / 5</b>
  <div class="uploads">
   <div v-for="(f,i) in files" :key="f.key" class="upload"><div v-if="f.loading" class="upload-image upload-pending" role="status"><I n="LoaderCircle" class="spin" s="23"/><small>업로드 중</small></div><div v-else class="upload-image"><img :src="f.url" :alt="'첨부 '+(i+1)"/><span v-if="i===0" class="upload-state">대표</span></div><div class="row"><button class="icon-button" :disabled="i===0||busy" aria-label="사진 앞으로" @click="move(i,i-1)"><I n="ChevronLeft" s="18"/></button><button class="icon-button" :disabled="i===files.length-1||busy" aria-label="사진 뒤로" @click="move(i,i+1)"><I n="ChevronRight" s="18"/></button><button class="icon-button" :disabled="busy" aria-label="사진 삭제" @click="drop(i)"><I n="X" s="17"/></button></div></div>
