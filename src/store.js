@@ -18,7 +18,7 @@ export function gps(){
  })
 }
 export const useApp=defineStore('app',{
- state:()=>({user:null,coords:null,zone:null,districts:[],index:-1,posts:[],cursor:null,more:false,busy:false,error:'',notice:'',visit:0,search:'',checking:false,demoAccount:null,scenario:demo?new URLSearchParams(location.search).get('state')||'':'',asked:'',sentQuestion:'',reply:null,tip:'',chatStatus:'',asking:false,remaining:demo?20:null,brief:null,briefBusy:false,briefError:false,places:null,placesBusy:false,placesError:false,comments:{}}),
+ state:()=>({user:null,coords:null,zone:null,districts:[],index:-1,posts:[],cursor:null,more:false,busy:false,error:'',notice:'',visit:0,search:'',sort:'recent',checking:false,demoAccount:null,scenario:demo?new URLSearchParams(location.search).get('state')||'':'',asked:'',sentQuestion:'',reply:null,tip:'',chatStatus:'',asking:false,remaining:demo?20:null,brief:null,briefBusy:false,briefError:false,places:null,placesBusy:false,placesError:false,comments:{}}),
  getters:{
   area:s=>s.districts[s.index],name(){return this.zone?.zoneName||'현재 동네'},locationReady(){return !!this.coords&&!!this.zone},
   sources(){return this.reply?.posts||(this.reply?.ids||[]).map(id=>this.posts.find(p=>p.postId===id)).filter(Boolean)},
@@ -43,7 +43,7 @@ export const useApp=defineStore('app',{
   },
   toast(t){clearTimeout(toastTimer);this.notice=t;toastTimer=setTimeout(()=>this.notice='',3500)},
   resetAnswer(){serial++;this.asked='';this.sentQuestion='';this.reply=null;this.asking=false;this.tip='';this.chatStatus=''},
-  clearZone(){cancel.abort();cancel=new AbortController();this.visit++;this.resetAnswer();this.search='';this.coords=null;this.zone=null;this.posts=[];this.cursor=null;this.more=false;this.busy=false;this.error='';this.brief=null;this.briefBusy=false;this.briefError=false;this.places=null;this.placesBusy=false;this.placesError=false},
+  clearZone(){cancel.abort();cancel=new AbortController();this.visit++;this.resetAnswer();this.search='';this.sort='recent';this.coords=null;this.zone=null;this.posts=[];this.cursor=null;this.more=false;this.busy=false;this.error='';this.brief=null;this.briefBusy=false;this.briefError=false;this.places=null;this.placesBusy=false;this.placesError=false},
   async resolvePoint(c){
    if(demo){const i=demoIndex(c);return i<0?{inServiceArea:false}:{inServiceArea:true,zoneId:i+1,zoneName:this.districts[i].name}}
    return api('/locations/current',{guest:!this.user,coords:c})
