@@ -66,13 +66,15 @@ MY의 내가 쓴 글은 GET `/api/v1/posts/me`로 현재 위치한 구에서 쓴
 
 게시글 상세의 댓글은 GET·POST `/api/v1/posts/{postId}/comments`, PATCH·DELETE `/api/v1/comments/{commentId}`, 좋아요는 POST `/api/v1/posts/{postId}/likes`를 호출하고, 바뀐 좋아요와 댓글 수를 피드에도 반영한다. 원 댓글을 삭제하면 답글도 함께 삭제된다. 댓글 응답에 `residentType`이 없으면 주민/방문객 뱃지를 표시하지 않는다.
 
+게시글 상세의 사진을 누르거나 두 손가락으로 벌리면 전체 화면으로 보여준다. 전체 화면에서는 두 손가락, 두 번 누르기, 마우스 휠로 최대 4배까지 확대하며, 뒤로 가기를 누르면 게시글로 돌아온다.
+
 좌표, 인증 토큰은 메모리에만 저장한다. 위치 변경 시 이전 구의 요청을 취소하고 피드·AI 답변·검색어를 비운다. 실제 구 판정과 글 참여 권한은 서버에서 결정한다.
 
 마스코트 자산 경로는 `src/assets/mascot.webp`이다. 원본 첨부 다운로드의 DNS 오류로 사용자의 노란 해태 이미지를 참고해 생성한 임시 자산을 사용했다. 원본 파일을 확보하면 같은 경로에 넣고 다시 빌드하면 된다.
 
 ## 검증
 
-`npm run standalone`, `npm run build` 후 Playwright와 Chrome 환경에서 `node tests/demo.cjs`, `node tests/api.cjs`, `node tests/chat.cjs`, `node tests/briefing.cjs`, `node tests/my-posts.cjs`, `node tests/my-zone.cjs`, `node tests/explore.cjs`, `node tests/search-keep.cjs`, `node tests/feed-sort.cjs`, `node tests/comments.cjs`, `node tests/signup-profile.cjs`, `node tests/profile-photo.cjs`를 실행한다. API 테스트는 모의 서버 응답으로 경로, 인증 및 GPS 헤더, 댓글·좋아요, AI 질문·브리핑, 내가 쓴 글, 등록 동네 변경, 인기순·검색·인기 장소 흐름을 검증하며 외부 API에 요청하지 않는다. 실제 서버 통합 테스트는 Gradle 다운로드가 가능한 환경에서 실행해야 한다.
+`npm run standalone`, `npm run build` 후 Playwright와 Chrome 환경에서 `node tests/demo.cjs`, `node tests/api.cjs`, `node tests/chat.cjs`, `node tests/briefing.cjs`, `node tests/my-posts.cjs`, `node tests/my-zone.cjs`, `node tests/explore.cjs`, `node tests/search-keep.cjs`, `node tests/feed-sort.cjs`, `node tests/image-viewer.cjs`, `node tests/comments.cjs`, `node tests/signup-profile.cjs`, `node tests/profile-photo.cjs`를 실행한다. API 테스트는 모의 서버 응답으로 경로, 인증 및 GPS 헤더, 댓글·좋아요, AI 질문·브리핑, 내가 쓴 글, 등록 동네 변경, 인기순·검색·인기 장소 흐름을 검증하며 외부 API에 요청하지 않는다. 실제 서버 통합 테스트는 Gradle 다운로드가 가능한 환경에서 실행해야 한다.
 
 Lucide 아이콘 라이선스는 public/lucide-LICENSE.txt에 있다.
 
