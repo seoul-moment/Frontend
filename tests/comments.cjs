@@ -7,6 +7,8 @@ const post={postId:23,createdAt:'2026-12-21T11:15:00+09:00',residentType:'RESIDE
 const comment=(commentId,content,more={})=>({commentId,content,authorNickname:'이웃',authorProfileImageUrl:'/images/default-profile.png',residentType:'RESIDENT',mine:false,edited:false,createdAt:'2026-12-20T09:05:00+09:00',replies:[],...more})
 const first=()=>comment(1,'원 댓글',{mine:true,replies:[comment(2,'이어진 이야기',{parentCommentId:1,residentType:'VISITOR',authorNickname:'방문이웃',authorProfileImageUrl:'https://images.example.org/me.png'})]})
 let list=failed,like=success({liked:true,likeCount:5}),remove=success(),update=success()
+let releasePost,releaseComments
+const postGate=new Promise(resolve=>{releasePost=resolve}),commentsGate=new Promise(resolve=>{releaseComments=resolve})
 await p.route('**/*',async r=>{const req=r.request(),u=new URL(req.url());if(u.hostname==='localhost'){const file='dist'+u.pathname;return r.fulfill({path:fs.existsSync(file)&&fs.statSync(file).isFile()?file:'dist/index.html'})}
 if(u.hostname==='images.example.org')return r.fulfill({path:'public/icon.png'})
 const name=u.pathname.split('/api/v1/')[1],h=req.headers(),method=req.method()
@@ -17,8 +19,8 @@ if(h['x-latitude']!=='37.5'||h['x-longitude']!=='127.01')errors.push('위치 헤
 if(name==='locations/current')return r.fulfill(success({inServiceArea:true,zoneId:3,zoneName:'성동구'}))
 if(name==='ai/briefing')return r.fulfill(success({summary:'브리핑',generatedAt:'2026-12-20T11:15:00+09:00'}))
 if(name==='posts')return r.fulfill(success({posts:[post],hasNext:false,nextCursor:null}))
-if(name==='posts/23')return r.fulfill(success({...post,zoneName:'성동구',imageUrls:[],mine:false,edited:true}))
-if(name==='posts/23/comments'&&method==='GET')return r.fulfill(list)
+if(name==='posts/23'){await postGate;return r.fulfill(success({...post,zoneName:'성동구',imageUrls:[],mine:false,edited:true}))}
+if(name==='posts/23/comments'&&method==='GET'){await commentsGate;return r.fulfill(list)}
 if(name==='posts/23/comments'&&method==='POST'){sent.push(req.postDataJSON());return r.fulfill(success({commentId:9}))}
 if(name==='posts/23/likes'&&method==='POST'){sent.push('like');return r.fulfill(like)}
 if(name.startsWith('comments/')&&method==='PATCH'){sent.push([name,req.postDataJSON()]);return r.fulfill(update)}
@@ -29,6 +31,12 @@ const write=async t=>{await p.getByRole('textbox',{name:'댓글',exact:true}).fi
 
 // 댓글을 불러오지 못해도 글은 보이고, 다시 불러올 수 있다.
 await p.goto('http://localhost:3000/');await p.locator('[type=email]').fill('test@example.org');await p.locator('[type=password]').fill('example-password');await click('로그인');await p.locator('.postrow a').click()
+const postSkeleton=p.getByRole('status',{name:'게시글을 불러오고 있어요'}),commentsSkeleton=p.getByRole('status',{name:'댓글을 불러오고 있어요'})
+await postSkeleton.waitFor();await commentsSkeleton.waitFor()
+assert.equal(await postSkeleton.evaluate(el=>getComputedStyle(el).animationDuration),'2s');assert.equal(await commentsSkeleton.evaluate(el=>getComputedStyle(el).animationDuration),'2s')
+assert.equal(await p.locator('.fulltext').count(),0);assert.equal(await rows.count(),0)
+releasePost();await p.locator('.fulltext').waitFor();await postSkeleton.waitFor({state:'detached'});await commentsSkeleton.waitFor()
+assert.equal(await rows.count(),0);releaseComments();await commentsSkeleton.waitFor({state:'detached'})
 await text('잠시 후 다시 시도해 주세요.');assert.equal(await p.locator('.fulltext').innerText(),'동네 글');assert.equal(await p.getByText('첫 댓글을 남겨 보세요.').count(),0)
 list=success({comments:[first(),comment(3,'배지 없는 댓글',{residentType:undefined})]});await click('댓글 다시 불러오기');await text('댓글 3');await p.locator('.detail-post').getByText('수정됨').waitFor()
 
