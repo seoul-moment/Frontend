@@ -18,7 +18,8 @@ const router=createRouter({history:location.protocol==='file:'?createWebHashHist
  {path:'/',component:Home},{path:'/posts',redirect:'/'},{path:'/explore',component:Explore},{path:'/ask',component:Chat},
  {path:'/posts/new',component:Editor},{path:'/posts/:id(\\d+)',component:Post},{path:'/posts/:id(\\d+)/edit',component:Editor},
  ...['login','signup','location','me'].map(page=>({path:'/'+page,component:Account})),{path:'/me/:section',component:Account},{path:'/:any(.*)*',redirect:'/'}],
- scrollBehavior(to,from,saved){return saved||{top:0}}})
+ // 진행 중인 대화가 있으면 설이 화면은 마지막 질문부터 보여준다.
+ scrollBehavior(to,from,saved){return saved||(to.path==='/ask'&&store.messages.length?{el:'.chat-turn:last-child',top:64}:{top:0})}})
 router.beforeEach(to=>{
  if(!store.user&&!['/login','/signup'].includes(to.path))return {path:'/login',query:{next:to.fullPath}}
  if(store.user&&['/login','/signup'].includes(to.path))return '/'

@@ -18,10 +18,9 @@ export function gps(){
  })
 }
 export const useApp=defineStore('app',{
- state:()=>({user:null,coords:null,zone:null,districts:[],index:-1,posts:[],cursor:null,more:false,busy:false,error:'',notice:'',visit:0,search:'',sort:'recent',checking:false,demoAccount:null,scenario:demo?new URLSearchParams(location.search).get('state')||'':'',asked:'',sentQuestion:'',reply:null,tip:'',chatStatus:'',asking:false,remaining:demo?20:null,brief:null,briefBusy:false,briefError:false,places:null,placesBusy:false,placesError:false,comments:{}}),
+ state:()=>({user:null,coords:null,zone:null,districts:[],index:-1,posts:[],cursor:null,more:false,busy:false,error:'',notice:'',visit:0,search:'',sort:'recent',checking:false,demoAccount:null,scenario:demo?new URLSearchParams(location.search).get('state')||'':'',asked:'',messages:[],conversationId:null,asking:false,remaining:demo?20:null,brief:null,briefBusy:false,briefError:false,places:null,placesBusy:false,placesError:false,comments:{}}),
  getters:{
   area:s=>s.districts[s.index],name(){return this.zone?.zoneName||'현재 동네'},locationReady(){return !!this.coords&&!!this.zone},
-  sources(){return this.reply?.posts||(this.reply?.ids||[]).map(id=>this.posts.find(p=>p.postId===id)).filter(Boolean)},
   until(){const p=this.posts.find(p=>p.mine);return demo&&p&&Date.now()-Date.parse(p.createdAt)<86400000?new Date(Date.parse(p.createdAt)+86400000):null},
  },
  actions:{
@@ -42,8 +41,8 @@ export const useApp=defineStore('app',{
    if(this.scenario==='feed-loading'){this.posts=[];this.busy=true;const v=this.visit;setTimeout(()=>{if(v===this.visit){this.busy=false;this.posts=this.area.posts}},1500)}
   },
   toast(t){clearTimeout(toastTimer);this.notice=t;toastTimer=setTimeout(()=>this.notice='',3500)},
-  resetAnswer(){serial++;this.asked='';this.sentQuestion='';this.reply=null;this.asking=false;this.tip='';this.chatStatus=''},
-  clearZone(){cancel.abort();cancel=new AbortController();this.visit++;this.resetAnswer();this.search='';this.sort='recent';this.coords=null;this.zone=null;this.posts=[];this.cursor=null;this.more=false;this.busy=false;this.error='';this.brief=null;this.briefBusy=false;this.briefError=false;this.places=null;this.placesBusy=false;this.placesError=false},
+  resetChat(){serial++;this.asked='';this.messages=[];this.conversationId=null;this.asking=false},
+  clearZone(){cancel.abort();cancel=new AbortController();this.visit++;this.resetChat();this.search='';this.sort='recent';this.coords=null;this.zone=null;this.posts=[];this.cursor=null;this.more=false;this.busy=false;this.error='';this.brief=null;this.briefBusy=false;this.briefError=false;this.places=null;this.placesBusy=false;this.placesError=false},
   async resolvePoint(c){
    if(demo){const i=demoIndex(c);return i<0?{inServiceArea:false}:{inServiceArea:true,zoneId:i+1,zoneName:this.districts[i].name}}
    return api('/locations/current',{guest:!this.user,coords:c})
@@ -80,32 +79,49 @@ export const useApp=defineStore('app',{
    }catch(e){if(v===this.visit)this.clearZone();throw e}
   },
   async ask(){
-   if(this.asking||!this.asked.trim())return
-   this.sentQuestion=this.asked.trim();this.tip='';this.reply=null;this.chatStatus=''
-   if(!demo)return this.askServer()
-   if(this.remaining===0||this.scenario==='ai-limit'){this.remaining=0;this.chatStatus='429';this.tip='오늘 질문을 모두 사용했어요';return}
-   const id=++serial;this.asking=true;await pause(750);if(id!==serial)return;this.asking=false
-   if(this.scenario==='ai-error'){this.scenario='';this.chatStatus='503';this.tip='답변이 늦어지고 있어요';return}
-   this.remaining--
-   const result=this.area.questions.find(q=>q.text===this.sentQuestion)
-   this.reply=this.scenario==='ai-no-evidence'||!result?{title:'추천할 만한 글이 없어요',detail:'최근 '+this.name+' 글에서 질문에 맞는 근거를 찾지 못했어요. 다른 질문을 해보세요.',ids:[]}:result
-   if(this.scenario==='ai-removed')this.reply={...this.reply,ids:[-1]}
+   const question=this.asked.trim()
+   if(this.asking||!question)return
+   this.asked='';this.messages.push({question,reply:null,tip:'',status:''})
+   await this.answer(this.messages.at(-1))
   },
-  async askServer(){
+  async retry(){
+   const m=this.messages.at(-1)
+   if(this.asking||!m?.tip)return
+   m.tip='';m.status=''
+   await this.answer(m)
+  },
+  // 실패한 질문은 대화에서 빼고, 답변을 받은 질문은 그대로 둔 채 입력란에 다시 채운다.
+  editQuestion(){
+   const m=this.messages.at(-1)
+   if(this.asking||!m)return
+   if(m.tip)this.messages.pop()
+   this.asked=m.question
+  },
+  async answer(m){
+   if(!demo)return this.askServer(m)
+   if(this.remaining===0||this.scenario==='ai-limit'){this.remaining=0;m.status='429';m.tip='오늘 질문을 모두 사용했어요';return}
+   const id=++serial;this.asking=true;await pause(750);if(id!==serial)return;this.asking=false
+   if(this.scenario==='ai-error'){this.scenario='';m.status='503';m.tip='답변이 늦어지고 있어요';return}
+   this.remaining--
+   const result=this.area.questions.find(q=>q.text===m.question)
+   m.reply=this.scenario==='ai-no-evidence'||!result?{title:'추천할 만한 글이 없어요',detail:'최근 '+this.name+' 글에서 질문에 맞는 근거를 찾지 못했어요. 다른 질문을 해보세요.',ids:[]}:result
+   if(this.scenario==='ai-removed')m.reply={...m.reply,ids:[-1]}
+  },
+  async askServer(m){
    const id=++serial;this.asking=true
    try{
-    const r=await this.request('/ai/questions',{method:'POST',body:{question:this.sentQuestion}})
+    const r=await this.request('/ai/questions',{method:'POST',body:{question:m.question,...(this.conversationId&&{conversationId:this.conversationId})}})
     if(id!==serial)return
-    this.reply={title:r.title,detail:r.description,posts:r.posts};this.remaining=r.remainingCount
+    m.reply={title:r.title,detail:r.description,posts:r.posts};this.remaining=r.remainingCount;this.conversationId=r.conversationId||null
    }catch(e){
-    // A district change or logout has already cleared this question.
+    // A district change or logout has already cleared this conversation.
     if(id!==serial)return
     if(isZoneError(e)){this.clearZone();this.toast(message(e));return}
-    this.chatStatus=String(e.status||'')
-    if(e.status===429){this.remaining=0;this.tip='오늘 질문을 모두 사용했어요'}
-    else if(e.status===503)this.tip='지금은 답변을 만들 수 없어요'
-    else if(e.name==='TimeoutError')this.tip='답변이 늦어지고 있어요'
-    else this.tip=message(e)||'답변을 받지 못했어요'
+    m.status=String(e.status||'')
+    if(e.status===429){this.remaining=0;m.tip='오늘 질문을 모두 사용했어요'}
+    else if(e.status===503)m.tip='지금은 답변을 만들 수 없어요'
+    else if(e.name==='TimeoutError')m.tip='답변이 늦어지고 있어요'
+    else m.tip=message(e)||'답변을 받지 못했어요'
    }finally{if(id===serial)this.asking=false}
   },
   async login(email,password){
