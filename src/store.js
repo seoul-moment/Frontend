@@ -155,12 +155,13 @@ export const useApp=defineStore('app',{
   syncPost(p){const item=this.posts.find(x=>x.postId===p.postId);if(item)Object.assign(item,{liked:p.liked,likeCount:p.likeCount,commentCount:p.commentCount})},
   async fetchComments(p){
    const {comments}=await this.request('/posts/'+p.postId+'/comments')
-   const list=comments.flatMap(c=>[c,...c.replies]).map(c=>({id:c.commentId,parent:c.parentCommentId,nickname:c.authorNickname,image:c.authorProfileImageUrl,residentType:c.residentType,content:c.content,mine:c.mine,at:time(c.createdAt,true)}))
+   const list=comments.flatMap(c=>[c,...c.replies]).map(c=>({id:c.commentId,parent:c.parentCommentId,nickname:c.authorNickname,image:c.authorProfileImageUrl,residentType:c.residentType,content:c.content,mine:c.mine,edited:c.edited,at:time(c.createdAt,true)}))
    p.commentCount=list.length;this.syncPost(p)
    return list
   },
   listComments(p){if(!this.comments[p.postId])this.comments[p.postId]=demo&&p.postId===100?[{id:1,nickname:'소소한끼',content:'창가 자리에 콘센트도 있나요?',residentType:'VISITOR',at:'15:14',mine:false},{id:2,parent:1,nickname:'산책자',content:'안쪽 두 자리에 있어요.',residentType:'RESIDENT',at:'15:16',mine:false}]:[];return this.comments[p.postId]},
   async addComment(p,content,parent){if(!demo){await this.request('/posts/'+p.postId+'/comments',{method:'POST',body:{content,parentCommentId:parent||null}});return}this.listComments(p).push({id:Date.now(),parent,nickname:this.user.nickname,content,residentType:this.name===this.user.zone?'RESIDENT':'VISITOR',at:time(new Date()),mine:true});p.commentCount=(p.commentCount||0)+1},
+  async editComment(c,content){if(!demo)await this.request('/comments/'+c.id,{method:'PATCH',body:{content}});Object.assign(c,{content,edited:true})},
   async deleteComment(p,c){if(!demo){await this.request('/comments/'+c.id,{method:'DELETE'});return}const list=this.listComments(p);if(list.some(x=>x.parent===c.id))Object.assign(c,{deleted:true,content:'삭제된 댓글입니다.'});else list.splice(list.indexOf(c),1);p.commentCount=Math.max(0,(p.commentCount||0)-1)},
   async toggleLike(p){if(!demo){const r=await this.request('/posts/'+p.postId+'/likes',{method:'POST'});Object.assign(p,{liked:r.liked,likeCount:r.likeCount});this.syncPost(p);return}p.liked=!p.liked;p.likeCount+=p.liked?1:-1},
  }
