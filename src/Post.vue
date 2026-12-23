@@ -4,7 +4,8 @@ import {useApp} from './store'
 import {time,message,demo} from './api'
 import {useRouter,useRoute} from 'vue-router'
 import PageTitle from './PageTitle.vue'
-const a=useApp(),router=useRouter(),route=useRoute(),p=ref(),err=ref(''),status=ref(0),busy=ref(false),photo=ref(0),content=ref(''),reply=ref(null),modal=ref(''),target=ref(null),input=ref()
+import ImageGallery from './ImageGallery.vue'
+const a=useApp(),router=useRouter(),route=useRoute(),p=ref(),err=ref(''),status=ref(0),busy=ref(false),content=ref(''),reply=ref(null),modal=ref(''),target=ref(null),input=ref()
 const comments=computed(()=>p.value?a.listComments(p.value):[])
 const ordered=computed(()=>comments.value.filter(c=>!c.parent).flatMap(c=>[c,...comments.value.filter(x=>x.parent===c.id)]))
 onMounted(async()=>{try{if(demo&&a.scenario==='post-forbidden')throw Object.assign(Error('현재 위치에서 열 수 없어요.'),{status:403});p.value=await a.post(route.params.id)}catch(e){err.value=message(e);status.value=e.status||0}})
@@ -20,7 +21,7 @@ async function remove(){busy.value=true;try{if(modal.value==='delete'){await a.r
   <article class="page stack detail-post">
    <div class="row by"><span class="person" :class="{visitor:p.residentType==='VISITOR'}"><img v-if="p.authorProfileImageUrl&&p.authorProfileImageUrl!=='/images/default-profile.png'" :src="p.authorProfileImageUrl" alt=""/><I v-else n="UserRound" s="18"/></span><b>{{p.authorNickname}}</b><span class="role" :class="{visitor:p.residentType==='VISITOR'}">{{p.residentType==='RESIDENT'?'주민':'방문객'}}</span><time>{{time(p.createdAt)}}</time><button v-if="p.mine" class="icon-button push" aria-label="내 글 더보기" @click="modal='menu'"><I n="Ellipsis"/></button></div>
    <p class="fulltext">{{p.content}}</p>
-   <template v-if="p.imageUrls?.length"><div class="gallery"><img :src="p.imageUrls[photo]" alt="첨부 사진" class="fullimg"/><button v-if="photo>0" class="prev icon-button" aria-label="이전 사진" @click="photo--"><I n="ChevronLeft"/></button><button v-if="photo<p.imageUrls.length-1" class="next icon-button" aria-label="다음 사진" @click="photo++"><I n="ChevronRight"/></button></div><small class="center">{{photo+1}} / {{p.imageUrls.length}}</small></template>
+   <ImageGallery v-if="p.imageUrls?.length" :images="p.imageUrls"/>
    <div class="counts"><button :aria-pressed="!!p.liked" :disabled="!demo" :class="{liked:p.liked}" @click="a.toggleLike(p)" aria-label="좋아요"><I n="Heart" s="19"/> {{p.likeCount}}</button><span><I n="MessageCircle" s="19"/> {{p.commentCount??comments.length}}</span></div>
   </article>
   <div class="comments page"><h2>댓글 {{demo?comments.length:''}}</h2><small v-if="!demo">댓글 목록은 준비 중이에요. 댓글 작성은 가능합니다.</small>
