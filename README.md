@@ -12,10 +12,14 @@ Node.js 22.12 이상에서 아래 명령을 사용한다. 처음 실행할 때�
 | --- | --- |
 | `npm run dev` | 모바일 시연 서버 http://localhost:3000 |
 | `npm run dev:api` | 백엔드 연동 개발 서버. /api 요청은 http://127.0.0.1:8080으로 전달 |
+| `npm run dev:skeleton` | 게시글/댓글 로딩 테스트 페이지 http://127.0.0.1:3001/dev/skeleton-test.html |
+| `npm run skeleton:html` | 서버 없이 열 수 있는 dist-skeleton/skeleton-test.html 생성 |
 | `npm run standalone` | 오프라인 단일 HTML 재생성 |
 | `npm run build:demo` | dist-demo 생성 |
 | `npm run build` | 운영 API용 dist 생성 |
 | `npm run preview` | 운영 빌드 미리보기 |
+
+스켈레톤 테스트는 백엔드 없이 동작하며 게시글과 댓글의 지연 시간을 따로 설정할 수 있다. 기본값인 수동 완료 상태에서는 완료 버튼을 누르기 전까지 스켈레톤이 유지된다. `npm run skeleton:html`로 생성한 파일은 브라우저에서 직접 열거나, 기존 개발 서버가 실행 중이면 `http://localhost:3000/dist-skeleton/skeleton-test.html`로 접속해 확인할 수 있다.
 
 운영 빌드의 기본 API 주소는 https://api.momentseoul.site/api/v1 이다. 배포 환경에 맞게 빌드 전에 `VITE_API_URL`로 주소를 지정한다. 운영에서는 HTTPS 또는 localhost에서 브라우저 위치 권한을 허용해야 한다.
 
