@@ -58,6 +58,8 @@ AI 추천은 POST `/api/v1/ai/questions`로 질문하고 응답의 `posts`를 �
 
 MY의 내가 쓴 글은 GET `/api/v1/posts/me`로 현재 위치한 구에서 쓴 글만 불러온다. 위치를 확인하지 않은 상태면 위치 확인을 먼저 안내한다.
 
+프로필 사진은 PATCH `/api/v1/members/me/profile-image`로 변경한다. MY의 프로필 변경에서 사진을 삭제하면 `profileImageUrl`에 `null`을 보내 기본 이미지로 되돌리고, 피드를 다시 불러와 내 글의 작성자 사진에도 반영한다.
+
 등록 동네는 PATCH·DELETE `/api/v1/members/me/zone`으로 현재 위치한 구 또는 서울 비거주로 변경한다. 30일 제한에 걸리면 응답의 `availableAt`으로 다음 변경 가능 일시를 안내한다.
 
 홈의 인기순은 GET `/api/v1/posts?sort=POPULAR`, 탐색의 검색은 GET `/api/v1/posts?keyword=`로 현재 구 전체 글을 불러온다. 검색은 글 본문만 대상으로 하며 검색어는 최대 50자이다. 인기 장소는 GET `/api/v1/ai/popular-places`의 이름과 글 수를 표시하고, 선택하면 그 이름으로 검색한다.
@@ -70,7 +72,7 @@ MY의 내가 쓴 글은 GET `/api/v1/posts/me`로 현재 위치한 구에서 쓴
 
 ## 검증
 
-`npm run standalone`, `npm run build` 후 Playwright와 Chrome 환경에서 `node tests/demo.cjs`, `node tests/api.cjs`, `node tests/chat.cjs`, `node tests/briefing.cjs`, `node tests/my-posts.cjs`, `node tests/my-zone.cjs`, `node tests/explore.cjs`, `node tests/comments.cjs`, `node tests/signup-profile.cjs`를 실행한다. API 테스트는 모의 서버 응답으로 경로, 인증 및 GPS 헤더, 댓글·좋아요, AI 질문·브리핑, 내가 쓴 글, 등록 동네 변경, 인기순·검색·인기 장소 흐름을 검증하며 외부 API에 요청하지 않는다. 실제 서버 통합 테스트는 Gradle 다운로드가 가능한 환경에서 실행해야 한다.
+`npm run standalone`, `npm run build` 후 Playwright와 Chrome 환경에서 `node tests/demo.cjs`, `node tests/api.cjs`, `node tests/chat.cjs`, `node tests/briefing.cjs`, `node tests/my-posts.cjs`, `node tests/my-zone.cjs`, `node tests/explore.cjs`, `node tests/comments.cjs`, `node tests/signup-profile.cjs`, `node tests/profile-photo.cjs`를 실행한다. API 테스트는 모의 서버 응답으로 경로, 인증 및 GPS 헤더, 댓글·좋아요, AI 질문·브리핑, 내가 쓴 글, 등록 동네 변경, 인기순·검색·인기 장소 흐름을 검증하며 외부 API에 요청하지 않는다. 실제 서버 통합 테스트는 Gradle 다운로드가 가능한 환경에서 실행해야 한다.
 
 Lucide 아이콘 라이선스는 public/lucide-LICENSE.txt에 있다.
 
