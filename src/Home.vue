@@ -1,14 +1,18 @@
 <script setup>
-import {computed,onMounted,ref,watch} from 'vue'
+import {computed,onMounted,reactive,ref,watch} from 'vue'
 import {useApp} from './store'
 import {demo,time} from './api'
+import {usePostList} from './postList'
 import Mascot from './Mascot.vue'
 import PostCard from './PostCard.vue'
 const a=useApp(), sort=ref('recent')
-const shown=computed(()=>sort.value==='popular'?[...a.posts].sort((p,q)=>q.likeCount-p.likeCount):a.posts)
+const popular=reactive(usePostList(()=>'/posts?sort=POPULAR&size=20'))
+const view=computed(()=>!demo&&sort.value==='popular'?popular:{busy:a.busy,error:a.error,more:a.more,load:a.feed})
+const shown=computed(()=>sort.value!=='popular'?a.posts:demo?[...a.posts].sort((p,q)=>q.likeCount-p.likeCount):popular.posts)
 onMounted(()=>{if(!a.posts.length&&!a.busy&&!a.error)a.feed()})
 // Refresh on every visit and whenever the district changes.
 watch(()=>a.zone?.zoneId,id=>{if(id)a.loadBrief()},{immediate:true})
+watch(sort,value=>{if(!demo&&value==='popular')popular.load()})
 </script>
 <template><section class="home">
  <div class="pad">
@@ -21,14 +25,14 @@ watch(()=>a.zone?.zoneId,id=>{if(id)a.loadBrief()},{immediate:true})
   </div>
   <div v-else class="brief-error"><b>브리핑을 불러오지 못했어요.</b><p>동네 글은 계속 볼 수 있어요.</p><button class="textbtn" @click="demo?a.scenario='':a.loadBrief()">다시 시도</button></div>
  </div>
- <div class="sort-tabs"><button :class="{selected:sort==='recent'}" @click="sort='recent'">최신순</button><button v-if="demo" :class="{selected:sort==='popular'}" @click="sort='popular'">인기순</button></div>
- <div v-if="a.busy&&!a.posts.length" class="skeletons" role="status" aria-label="동네 글 불러오는 중"><div v-for="i in 2" :key="i" class="skeleton-post"><span/><span/><span/></div></div>
- <div v-else-if="a.error&&!a.posts.length" class="state-block"><span class="state-icon"><I n="RefreshCw" s="25"/></span><h2>동네 글을 불러오지 못했어요</h2><p>{{a.error}}</p><button class="primary" @click="a.feed()">다시 시도</button></div>
+ <div class="sort-tabs"><button :class="{selected:sort==='recent'}" @click="sort='recent'">최신순</button><button :class="{selected:sort==='popular'}" @click="sort='popular'">인기순</button></div>
+ <div v-if="view.busy&&!shown.length" class="skeletons" role="status" aria-label="동네 글 불러오는 중"><div v-for="i in 2" :key="i" class="skeleton-post"><span/><span/><span/></div></div>
+ <div v-else-if="view.error&&!shown.length" class="state-block"><span class="state-icon"><I n="RefreshCw" s="25"/></span><h2>동네 글을 불러오지 못했어요</h2><p>{{view.error}}</p><button class="primary" @click="view.load()">다시 시도</button></div>
  <div v-else-if="!shown.length" class="state-block"><span class="state-icon"><I n="PenLine" s="26"/></span><h2>아직 동네 글이 없어요</h2><p>지금 보이는 동네의 풍경을 이웃에게 들려주세요.</p><RouterLink class="primary" to="/posts/new">첫 글 쓰기</RouterLink></div>
  <PostCard v-for="p in shown" :key="p.postId" :p="p"/>
- <div v-if="a.busy&&a.posts.length" class="loading-line" role="status"><I n="LoaderCircle" s="18" class="spin"/> 다음 글 불러오고 있어요</div>
- <div v-else-if="a.error&&a.posts.length" class="pad"><p class="error">{{a.error}}</p><button class="outline" @click="a.feed(true)">다시 시도</button></div>
- <button v-else-if="a.more" class="outline load-more" @click="a.feed(true)">다음 글 보기</button>
+ <div v-if="view.busy&&shown.length" class="loading-line" role="status"><I n="LoaderCircle" s="18" class="spin"/> 다음 글 불러오고 있어요</div>
+ <div v-else-if="view.error&&shown.length" class="pad"><p class="error">{{view.error}}</p><button class="outline" @click="view.load(true)">다시 시도</button></div>
+ <button v-else-if="view.more" class="outline load-more" @click="view.load(true)">다음 글 보기</button>
 </section></template>
 
 
