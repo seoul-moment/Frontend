@@ -1,7 +1,7 @@
 <script setup>
-import {ref,reactive,computed,onBeforeUnmount} from 'vue'
+import {ref,reactive,computed,watch,onBeforeUnmount} from 'vue'
 import {useRoute,useRouter,onBeforeRouteLeave} from 'vue-router'
-import {api,demo,message,session} from './api'
+import {api,demo,message,session,time} from './api'
 import {useApp,gps,validateImage} from './store'
 import {mockPoint} from './demo/gps'
 import PageTitle from './PageTitle.vue'
@@ -43,6 +43,13 @@ async function registerSignupPhoto(){
 const section=computed(()=>route.params.section||'')
 const title=computed(()=>({zone:'우리 동네 설정',nickname:'닉네임 변경',password:'비밀번호 변경',posts:'내가 쓴 글',profile:'프로필 변경'}[section.value]||'MY'))
 const next=computed(()=>typeof route.query.next==='string'&&/^\/(?:posts(?:\/|$)|explore$|ask$|me\/posts$)/.test(route.query.next)?route.query.next:'/')
+const dialog=computed(()=>({
+ logout:{label:'로그아웃 확인',title:'로그아웃할까요?',text:'이 기기에서 로그인 정보가 지워집니다.',button:'로그아웃',action:leave},
+ withdraw:{label:'회원 탈퇴 확인',title:'회원 탈퇴',text:'탈퇴 후에도 작성한 글과 댓글은 남으며 탈퇴한 회원으로 표시돼요.',button:'탈퇴하기',action:withdraw},
+ zone:{label:'등록 동네 변경 확인',title:zone.value?.zoneName+'로 변경할까요?',text:'변경하면 30일 동안 다시 바꿀 수 없어요.',button:'변경하기',style:'primary',action:()=>changeRegisteredZone(zone.value.zoneName)},
+ nonresident:{label:'등록 동네 변경 확인',title:'서울 비거주로 변경할까요?',text:'모든 동네에서 방문객으로 표시되고, 30일 동안 다시 바꿀 수 없어요.',button:'변경하기',style:'primary',action:()=>changeRegisteredZone(null)},
+}[confirmType.value]))
+watch(section,()=>{err.value='';confirmType.value=''})
 async function run(fn){if(busy.value)return;busy.value=true;err.value='';try{await fn()}catch(e){err.value=message(e);locationCode.value=e.code||''}finally{busy.value=false}}
 function validate(k){
  const v=f[k];const m=k==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)?'이메일 형식을 확인해 주세요.':k==='nickname'&&!/^\S{2,10}$/.test(v)?'공백 없이 2~10자로 입력해 주세요.':k==='password'&&v.length<8?'비밀번호는 8자 이상 입력해 주세요.':k==='confirm'&&v!==f.password?'비밀번호가 일치하지 않아요.':''
@@ -80,7 +87,19 @@ async function signup(){
 async function login(){await a.login(f.email,f.password);router.replace({path:'/location',query:{next:next.value}})}
 async function locate(){locationCode.value='';await a.locate();await router.replace(next.value)}
 async function leave(){await a.logout();router.replace('/login')}
-async function changeRegisteredZone(){locationBusy.value=true;try{if(!demo)throw Error('등록 동네 변경 API를 준비하고 있어요.');await new Promise(r=>setTimeout(r,450));const c=mockPoint();const z=await a.resolvePoint(c);if(!z.inServiceArea)throw Error('서울 내에서 위치를 확인해 주세요.');a.user.zone=z.zoneName}finally{locationBusy.value=false}}
+async function checkRegisteredZone(){locationBusy.value=true;try{
+ if(demo)await new Promise(r=>setTimeout(r,450));const c=demo?mockPoint():await gps()
+ const z=await a.resolvePoint(c)
+ if(!z.inServiceArea)throw Error('서울 내에서 위치를 확인해 주세요.')
+ if(z.zoneName===a.user.zone)throw Error('이미 '+z.zoneName+'로 등록되어 있어요.')
+ coords.value=c;zone.value=z;confirmType.value='zone'}finally{locationBusy.value=false}
+}
+async function changeRegisteredZone(name){
+ try{if(!demo)await api('/members/me/zone',name?{method:'PATCH',coords:coords.value}:{method:'DELETE'})}
+ catch(e){if(e.code==='M_014'&&e.data?.availableAt)throw Error('등록 동네는 '+time(e.data.availableAt,true)+'부터 다시 바꿀 수 있어요.');throw e}
+ finally{confirmType.value=''}
+ a.user.zone=name;a.toast('등록 동네를 변경했어요.')
+}
 async function updateNickname(){if(!validate('nickname'))return;if(checks.nickname!==f.nickname&&!(await check('nickname')))return;if(!demo)await api('/members/me/nickname',{method:'PATCH',body:{nickname:f.nickname}});a.user.nickname=f.nickname;if(demo)for(const d of a.districts)for(const p of d.posts.filter(p=>p.mine))p.authorNickname=f.nickname;a.toast('닉네임을 변경했어요.');router.push('/me')}
 async function updatePassword(){if(f.newPassword.length<8||f.newPassword!==f.confirm)throw Error('새 비밀번호와 확인 입력을 확인해 주세요.');if(!demo)await api('/members/me/password',{method:'PATCH',body:{currentPassword:f.password,newPassword:f.newPassword}});await a.logout(false);router.replace('/login');a.toast('비밀번호를 변경했어요. 다시 로그인해 주세요.')}
 async function profile(file){
@@ -155,12 +174,12 @@ async function withdraw(){if(!f.password)throw Error('비밀번호를 입력해 
   </div>
   <button class="textbtn danger-text" @click="confirmType='withdraw';f.password=''">회원 탈퇴</button>
  </div>
- <div class="page stack" v-else-if="section==='zone'"><small>현재 등록 동네</small><h2>{{a.user.zone||'서울 비거주'}}</h2><p>등록 동네는 주민 여부를 판단할 때 사용해요.</p><button class="primary" :disabled="busy" :aria-busy="locationBusy" @click="run(changeRegisteredZone)"><I v-if="locationBusy" n="LoaderCircle" class="spin" s="18"/>{{locationBusy?'확인 중':'GPS로 현재 위치 확인'}}</button><p v-if="err" class="error">{{err}}</p></div>
+ <div class="page stack" v-else-if="section==='zone'"><small>현재 등록 동네</small><h2>{{a.user.zone||'서울 비거주'}}</h2><p>등록 동네는 주민 여부를 판단할 때 사용해요. 현재 위치한 구로만 바꿀 수 있고, 한 번 바꾸면 30일 동안 다시 바꿀 수 없어요.</p><button class="primary" :disabled="busy" :aria-busy="locationBusy" @click="run(checkRegisteredZone)"><I v-if="locationBusy" n="LoaderCircle" class="spin" s="18"/>{{locationBusy?'확인 중':'GPS로 현재 위치 확인'}}</button><button v-if="a.user.zone" class="outline" :disabled="busy" @click="err='';confirmType='nonresident'">서울 비거주로 변경</button><p v-if="err" class="error" role="alert">{{err}}</p></div>
  <form class="page stack" v-else-if="section==='nickname'" @submit.prevent="run(updateNickname)"><label>새 닉네임<span class="input-wrap"><input v-model.trim="f.nickname" @input="changed('nickname')" minlength="2" maxlength="10" required/><button type="button" class="field-action" @click="run(()=>check('nickname'))">중복 확인</button></span><small v-if="fieldErrors.nickname" class="error">{{fieldErrors.nickname}}</small><small v-else-if="checks.nickname" class="success">사용할 수 있는 닉네임이에요.</small></label><p v-if="err" class="error">{{err}}</p><button class="primary" :disabled="busy">저장하기</button></form>
  <form class="page stack" v-else-if="section==='password'" @submit.prevent="run(updatePassword)"><label>현재 비밀번호<input type="password" v-model="f.password" required/></label><label>새 비밀번호<input type="password" v-model="f.newPassword" minlength="8" required/></label><label>새 비밀번호 확인<input type="password" v-model="f.confirm" required/></label><p v-if="err" class="error">{{err}}</p><small>변경 후 다시 로그인해 주세요.</small><button class="primary" :disabled="busy">비밀번호 변경</button></form>
  <div class="page stack" v-else-if="section==='profile'"><ProfilePhoto :src="a.user.profileImageUrl" label="프로필 사진 변경" :busy="photoBusy" :disabled="busy" @select="file=>run(()=>profile(file))"><small>JPG, PNG, WebP · 최대 10MB</small></ProfilePhoto><UploadError v-if="profileErrors.length" :messages="profileErrors" @close="profileErrors=[]"/></div>
  <MyPosts v-else-if="section==='posts'"/>
- <div v-if="confirmType" class="modal-shade" @click.self="confirmType=''"><section class="modal" role="dialog" aria-modal="true" :aria-label="confirmType==='logout'?'로그아웃 확인':'회원 탈퇴 확인'"><h2>{{confirmType==='logout'?'로그아웃할까요?':'회원 탈퇴'}}</h2><p>{{confirmType==='logout'?'이 기기에서 로그인 정보가 지워집니다.':'탈퇴 후에도 작성한 글과 댓글은 남으며 탈퇴한 회원으로 표시돼요.'}}</p><label v-if="confirmType==='withdraw'">비밀번호 확인<input type="password" v-model="f.password"/></label><p v-if="err" class="error">{{err}}</p><div class="row buttons"><button class="outline" @click="confirmType=''">취소</button><button class="danger" :disabled="busy" @click="run(confirmType==='logout'?leave:withdraw)">{{confirmType==='logout'?'로그아웃':'탈퇴하기'}}</button></div></section></div>
+ <div v-if="dialog" class="modal-shade" @click.self="confirmType=''"><section class="modal" role="dialog" aria-modal="true" :aria-label="dialog.label"><h2>{{dialog.title}}</h2><p>{{dialog.text}}</p><label v-if="confirmType==='withdraw'">비밀번호 확인<input type="password" v-model="f.password"/></label><p v-if="err" class="error">{{err}}</p><div class="row buttons"><button class="outline" @click="confirmType=''">취소</button><button :class="dialog.style||'danger'" :disabled="busy" @click="run(dialog.action)">{{dialog.button}}</button></div></section></div>
 </section>
 </template>
 
