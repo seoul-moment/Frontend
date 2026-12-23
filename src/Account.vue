@@ -8,6 +8,8 @@ import PageTitle from './PageTitle.vue'
 import MyPosts from './MyPosts.vue'
 import UploadError from './UploadError.vue'
 import ProfilePhoto from './ProfilePhoto.vue'
+const props=defineProps({drawer:Boolean})
+const emit=defineEmits(['close'])
 const a=useApp(),route=useRoute(),router=useRouter(),busy=ref(false),locationBusy=ref(false),err=ref(''),step=ref(1),done=ref(false),showPassword=ref(false),zone=ref(null),locationCode=ref(''),confirmType=ref(''),coords=ref(null)
 const f=reactive({email:'',password:'',confirm:'',nickname:a.user?.nickname||'',birthDate:'',gender:'',register:'',newPassword:''})
 const checks=reactive({email:'',nickname:''}),fieldErrors=reactive({email:'',nickname:'',password:'',confirm:''})
@@ -16,7 +18,7 @@ const photoBusy=ref(false),signupPhotoUrl=ref(''),signupPhotoFile=ref(null)
 let signupPhotoCommitted=false
 function removeSignupPhoto(){if(signupPhotoUrl.value.startsWith('blob:'))URL.revokeObjectURL(signupPhotoUrl.value);signupPhotoUrl.value='';signupPhotoFile.value=null}
 onBeforeUnmount(()=>{if(!signupPhotoCommitted)removeSignupPhoto()})
-onBeforeRouteLeave(()=>!(route.path==='/signup'&&busy.value))
+if(!props.drawer)onBeforeRouteLeave(()=>!(route.path==='/signup'&&busy.value))
 async function selectSignupPhoto(file){
  photoBusy.value=true;let candidate=''
  try{
@@ -40,7 +42,7 @@ async function registerSignupPhoto(){
   if(authenticated){try{await api('/auth/logout',{method:'POST'})}catch{}finally{session(null)}}
  }
 }
-const section=computed(()=>route.params.section||'')
+const section=computed(()=>props.drawer?'':route.params.section||'')
 const title=computed(()=>({zone:'우리 동네 설정',nickname:'닉네임 변경',password:'비밀번호 변경',posts:'내가 쓴 글',profile:'프로필 변경'}[section.value]||'MY'))
 const next=computed(()=>typeof route.query.next==='string'&&/^\/(?:posts(?:\/|$)|explore$|ask$|me\/posts$)/.test(route.query.next)?route.query.next:'/')
 const dialog=computed(()=>({
@@ -50,6 +52,7 @@ const dialog=computed(()=>({
  nonresident:{label:'등록 동네 변경 확인',title:'서울 비거주로 변경할까요?',text:'모든 동네에서 방문객으로 표시되고, 30일 동안 다시 바꿀 수 없어요.',button:'변경하기',style:'primary',action:()=>changeRegisteredZone(null)},
 }[confirmType.value]))
 watch(section,()=>{err.value='';confirmType.value=''})
+function openSetting(){if(props.drawer)emit('close')}
 async function run(fn){if(busy.value)return;busy.value=true;err.value='';try{await fn()}catch(e){err.value=message(e);locationCode.value=e.code||''}finally{busy.value=false}}
 function validate(k){
  const v=f[k];const m=k==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)?'이메일 형식을 확인해 주세요.':k==='nickname'&&!/^\S{2,10}$/.test(v)?'공백 없이 2~10자로 입력해 주세요.':k==='password'&&v.length<8?'비밀번호는 8자 이상 입력해 주세요.':k==='confirm'&&v!==f.password?'비밀번호가 일치하지 않아요.':''
@@ -111,7 +114,7 @@ async function profile(file){
 async function withdraw(){if(!f.password)throw Error('비밀번호를 입력해 주세요.');if(!demo)await api('/members/me',{method:'DELETE',body:{password:f.password}});confirmType.value='';await a.logout(false);router.replace('/login');a.toast('탈퇴가 완료됐어요.')}
 </script>
 <template>
-<section v-if="route.path==='/login'" class="auth page">
+<section v-if="!drawer&&route.path==='/login'" class="auth page">
  <div class="auth-intro"><h1>지금 이 동네의 이야기</h1><p>로그인하고 주변 소식을 확인하세요.</p></div>
  <form class="stack" @submit.prevent="run(login)">
   <label>이메일<input v-model.trim="f.email" placeholder="이메일 주소" autocomplete="email" type="email" required/></label>
@@ -122,7 +125,7 @@ async function withdraw(){if(!f.password)throw Error('비밀번호를 입력해 
   <button v-if="demo" type="button" class="outline" :disabled="busy" @click="f.email='seoul@example.com';f.password='demo-password';run(login)">시연 계정으로 시작</button>
  </form>
 </section>
-<section v-else-if="route.path==='/signup'">
+<section v-else-if="!drawer&&route.path==='/signup'">
  <PageTitle title="회원가입" back-to="/login"><small>{{step}} / 2</small></PageTitle>
  <div v-if="done" class="state-block tall"><span class="state-icon"><I n="CircleCheck" s="28"/></span><h2>가입이 완료됐어요</h2><p>로그인하고 동네 소식을 확인해 보세요.</p><RouterLink class="primary" to="/login">로그인하기</RouterLink></div>
  <form v-else class="page stack" :class="{'profile-form':step===2}" @submit.prevent="run(step===1?continueSignup:signup)" novalidate>
@@ -150,7 +153,7 @@ async function withdraw(){if(!f.password)throw Error('비밀번호를 입력해 
  </form>
  <UploadError v-if="profileErrors.length" :messages="profileErrors" @close="profileErrors=[]"/>
 </section>
-<section v-else-if="route.path==='/location'" class="location-page">
+<section v-else-if="!drawer&&route.path==='/location'" class="location-page">
  <div class="state-block tall">
   <span class="state-icon"><I :n="busy?'LoaderCircle':locationCode==='GPS_DENIED'?'ShieldCheck':err?'RefreshCw':'MapPin'" :class="{spin:busy}" s="29"/></span>
   <h2>{{busy?'위치를 확인하고 있어요':locationCode==='Z_003'?'서울에서만 이용할 수 있어요':locationCode==='GPS_DENIED'?'위치 권한이 필요해요':err?'현재 위치를 찾지 못했어요':'현재 위치를 확인해 주세요'}}</h2>
@@ -161,15 +164,15 @@ async function withdraw(){if(!f.password)throw Error('비밀번호를 입력해 
  </div>
 </section>
 <section v-else-if="a.user">
- <PageTitle :title="title" :back-to="section?'/me':'/'"/>
+ <PageTitle v-if="!drawer" :title="title" :back-to="section?'/me':'/'"/>
  <div class="page stack" v-if="!section">
   <div class="profileline row"><span class="person large"><img v-if="a.user.profileImageUrl&&a.user.profileImageUrl!=='/images/default-profile.png'" :src="a.user.profileImageUrl" alt="프로필 사진"/><I v-else n="UserRound" s="25"/></span><div><h2>{{a.user.nickname}}</h2><small>{{a.user.email}}</small></div></div>
   <div class="settings">
-   <RouterLink class="setting" to="/me/zone"><I n="House" s="19"/> 우리 동네 <small class="push">{{a.user.zone||'서울 비거주'}}</small><I n="ChevronRight" s="17"/></RouterLink>
-   <RouterLink class="setting" to="/me/profile"><I n="Camera" s="19"/> 프로필 변경 <I class="push" n="ChevronRight" s="17"/></RouterLink>
-   <RouterLink class="setting" to="/me/nickname"><I n="Pencil" s="19"/> 닉네임 변경 <I class="push" n="ChevronRight" s="17"/></RouterLink>
-   <RouterLink class="setting" to="/me/password"><I n="ShieldCheck" s="19"/> 비밀번호 변경 <I class="push" n="ChevronRight" s="17"/></RouterLink>
-   <RouterLink class="setting" to="/me/posts"><I n="FileText" s="19"/> 내가 쓴 글 <I class="push" n="ChevronRight" s="17"/></RouterLink>
+   <RouterLink class="setting" to="/me/zone" @click="openSetting"><I n="House" s="19"/> 우리 동네 <small class="push">{{a.user.zone||'서울 비거주'}}</small><I n="ChevronRight" s="17"/></RouterLink>
+   <RouterLink class="setting" to="/me/profile" @click="openSetting"><I n="Camera" s="19"/> 프로필 변경 <I class="push" n="ChevronRight" s="17"/></RouterLink>
+   <RouterLink class="setting" to="/me/nickname" @click="openSetting"><I n="Pencil" s="19"/> 닉네임 변경 <I class="push" n="ChevronRight" s="17"/></RouterLink>
+   <RouterLink class="setting" to="/me/password" @click="openSetting"><I n="ShieldCheck" s="19"/> 비밀번호 변경 <I class="push" n="ChevronRight" s="17"/></RouterLink>
+   <RouterLink class="setting" to="/me/posts" @click="openSetting"><I n="FileText" s="19"/> 내가 쓴 글 <I class="push" n="ChevronRight" s="17"/></RouterLink>
    <button class="setting" @click="confirmType='logout'"><I n="LogOut" s="19"/> 로그아웃 <I class="push" n="ChevronRight" s="17"/></button>
   </div>
   <button class="textbtn danger-text" @click="confirmType='withdraw';f.password=''">회원 탈퇴</button>
