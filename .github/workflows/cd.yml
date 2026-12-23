@@ -2,6 +2,8 @@ name: CD
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
   workflow_dispatch:
@@ -19,7 +21,13 @@ env:
   IMAGE_NAME: ghcr.io/seoul-moment/frontend
 
 jobs:
+  ci:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
   build-and-push:
+    needs: ci
     # OKE 노드가 linux/arm64이므로 네이티브 ARM 러너에서 빌드
     runs-on: ubuntu-24.04-arm
     permissions:
@@ -30,7 +38,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Compute image tag
         id: meta
@@ -74,13 +82,15 @@ jobs:
   update-gitops:
     needs: build-and-push
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
       IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
       MANIFEST_PATH: apps/frontend/kustomization.yaml
 
     steps:
       - name: Checkout GitOps repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: seoul-moment/infra
           ref: main

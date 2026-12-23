@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_call:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build production, demo, and standalone bundles
+        run: |
+          npm run build
+          npm run build:demo
+          npm run standalone
+
+      - name: Set up Playwright
+        run: |
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm --prefix /tmp/pw install --no-audit --no-fund playwright
+          if ! command -v google-chrome >/dev/null 2>&1; then
+            /tmp/pw/node_modules/.bin/playwright install chrome
+          fi
+
+      - name: Run Playwright E2E tests
+        run: |
+          set -euo pipefail
+          failed=0
+          for test_file in tests/*.cjs; do
+            echo "=== Running ${test_file} ==="
+            if ! NODE_PATH=/tmp/pw/node_modules node "${test_file}"; then
+              echo "::error::Test failed: ${test_file}"
+              failed=1
+            fi
+          done
+          exit "${failed}"
