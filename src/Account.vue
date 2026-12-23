@@ -5,7 +5,7 @@ import {api,demo,message,session} from './api'
 import {useApp,gps,validateImage} from './store'
 import {mockPoint} from './demo/gps'
 import PageTitle from './PageTitle.vue'
-import PostCard from './PostCard.vue'
+import MyPosts from './MyPosts.vue'
 import UploadError from './UploadError.vue'
 import ProfilePhoto from './ProfilePhoto.vue'
 const a=useApp(),route=useRoute(),router=useRouter(),busy=ref(false),locationBusy=ref(false),err=ref(''),step=ref(1),done=ref(false),showPassword=ref(false),zone=ref(null),locationCode=ref(''),confirmType=ref(''),coords=ref(null)
@@ -42,8 +42,7 @@ async function registerSignupPhoto(){
 }
 const section=computed(()=>route.params.section||'')
 const title=computed(()=>({zone:'우리 동네 설정',nickname:'닉네임 변경',password:'비밀번호 변경',posts:'내가 쓴 글',profile:'프로필 변경'}[section.value]||'MY'))
-const next=computed(()=>typeof route.query.next==='string'&&/^\/(?:posts(?:\/|$)|explore$|ask$)/.test(route.query.next)?route.query.next:'/')
-const mine=computed(()=>a.posts.filter(p=>p.mine))
+const next=computed(()=>typeof route.query.next==='string'&&/^\/(?:posts(?:\/|$)|explore$|ask$|me\/posts$)/.test(route.query.next)?route.query.next:'/')
 async function run(fn){if(busy.value)return;busy.value=true;err.value='';try{await fn()}catch(e){err.value=message(e);locationCode.value=e.code||''}finally{busy.value=false}}
 function validate(k){
  const v=f[k];const m=k==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)?'이메일 형식을 확인해 주세요.':k==='nickname'&&!/^\S{2,10}$/.test(v)?'공백 없이 2~10자로 입력해 주세요.':k==='password'&&v.length<8?'비밀번호는 8자 이상 입력해 주세요.':k==='confirm'&&v!==f.password?'비밀번호가 일치하지 않아요.':''
@@ -160,7 +159,7 @@ async function withdraw(){if(!f.password)throw Error('비밀번호를 입력해 
  <form class="page stack" v-else-if="section==='nickname'" @submit.prevent="run(updateNickname)"><label>새 닉네임<span class="input-wrap"><input v-model.trim="f.nickname" @input="changed('nickname')" minlength="2" maxlength="10" required/><button type="button" class="field-action" @click="run(()=>check('nickname'))">중복 확인</button></span><small v-if="fieldErrors.nickname" class="error">{{fieldErrors.nickname}}</small><small v-else-if="checks.nickname" class="success">사용할 수 있는 닉네임이에요.</small></label><p v-if="err" class="error">{{err}}</p><button class="primary" :disabled="busy">저장하기</button></form>
  <form class="page stack" v-else-if="section==='password'" @submit.prevent="run(updatePassword)"><label>현재 비밀번호<input type="password" v-model="f.password" required/></label><label>새 비밀번호<input type="password" v-model="f.newPassword" minlength="8" required/></label><label>새 비밀번호 확인<input type="password" v-model="f.confirm" required/></label><p v-if="err" class="error">{{err}}</p><small>변경 후 다시 로그인해 주세요.</small><button class="primary" :disabled="busy">비밀번호 변경</button></form>
  <div class="page stack" v-else-if="section==='profile'"><ProfilePhoto :src="a.user.profileImageUrl" label="프로필 사진 변경" :busy="photoBusy" :disabled="busy" @select="file=>run(()=>profile(file))"><small>JPG, PNG, WebP · 최대 10MB</small></ProfilePhoto><UploadError v-if="profileErrors.length" :messages="profileErrors" @close="profileErrors=[]"/></div>
- <div v-else-if="section==='posts'"><template v-if="demo"><PostCard v-for="p in mine" :key="p.postId" :p="p"/><div v-if="!mine.length" class="state-block"><h2>현재 구에 작성한 글이 없어요</h2><RouterLink class="primary" to="/posts/new">글쓰기</RouterLink></div></template><div v-else class="state-block"><h2>내가 쓴 글 모음 준비 중</h2><RouterLink class="outline" to="/">동네 글 보기</RouterLink></div></div>
+ <MyPosts v-else-if="section==='posts'"/>
  <div v-if="confirmType" class="modal-shade" @click.self="confirmType=''"><section class="modal" role="dialog" aria-modal="true" :aria-label="confirmType==='logout'?'로그아웃 확인':'회원 탈퇴 확인'"><h2>{{confirmType==='logout'?'로그아웃할까요?':'회원 탈퇴'}}</h2><p>{{confirmType==='logout'?'이 기기에서 로그인 정보가 지워집니다.':'탈퇴 후에도 작성한 글과 댓글은 남으며 탈퇴한 회원으로 표시돼요.'}}</p><label v-if="confirmType==='withdraw'">비밀번호 확인<input type="password" v-model="f.password"/></label><p v-if="err" class="error">{{err}}</p><div class="row buttons"><button class="outline" @click="confirmType=''">취소</button><button class="danger" :disabled="busy" @click="run(confirmType==='logout'?leave:withdraw)">{{confirmType==='logout'?'로그아웃':'탈퇴하기'}}</button></div></section></div>
 </section>
 </template>
