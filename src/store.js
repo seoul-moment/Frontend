@@ -4,7 +4,7 @@ import {mockPoint,demoIndex} from './demo/gps'
 let cancel=new AbortController(),serial=0,toastTimer
 const pause=(ms=450)=>new Promise(r=>setTimeout(r,ms))
 // DOMException codes (timeout) are numbers.
-const isZoneError=e=>String(e.code).startsWith('Z_')
+export const isZoneError=e=>String(e.code).startsWith('Z_')
 const error=(msg,status,code)=>Object.assign(new Error(msg),{status,code})
 export function validateImage(file){
  if(!file.size||file.size>10*1024*1024)throw Error('사진은 한 장에 10MB까지 올릴 수 있어요.')
