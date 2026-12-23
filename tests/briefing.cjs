@@ -21,7 +21,7 @@ errors.push(name);return r.abort()})
 const click=name=>p.getByRole('button',{name,exact:true}).click(),link=name=>p.getByRole('link',{name,exact:true}).click(),text=t=>p.getByText(t,{exact:true}).waitFor()
 
 // 브리핑을 기다리는 동안에도 동네 글을 볼 수 있다.
-await p.goto('http://localhost:3000/');await p.locator('[type=email]').fill('test@example.org');await p.locator('[type=password]').fill('example-password');await click('로그인');await click('현재 위치 확인')
+await p.goto('http://localhost:3000/');await p.locator('[type=email]').fill('test@example.org');await p.locator('[type=password]').fill('example-password');await click('로그인')
 await p.locator('.postrow').waitFor();await text('동네 글을 읽고 있어요.')
 await held.fulfill(brief('성수동 카페가 여유로워요.'));await text('성수동 카페가 여유로워요.');await text('11:20 기준');assert.equal(count,1)
 

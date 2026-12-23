@@ -4,6 +4,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
  for(const fail of [false,true]){
   const p=await b.newPage({serviceWorkers:'block',viewport:{width:390,height:844}}),calls=[],errors=[];let storedPhoto=null;
   p.setDefaultTimeout(5000);p.on('pageerror',e=>errors.push(e.message));
+  await p.addInitScript(()=>{navigator.geolocation.getCurrentPosition=(_success,error)=>error({code:1})});
   await p.route('**/*',r=>{const req=r.request(),u=new URL(req.url());
    if(u.hostname==='localhost'){const file='dist'+u.pathname;return r.fulfill({path:fs.existsSync(file)&&fs.statSync(file).isFile()?file:'dist/index.html'})}
    if(u.href===imageUrl)return r.fulfill({path:'public/icon.png',contentType:'image/png'});
@@ -33,7 +34,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   await button('가입하기').click();await p.getByText('가입이 완료됐어요',{exact:true}).waitFor();
   if(fail){const dialog=p.getByRole('alertdialog');await dialog.getByText('사진을 올리지 못했어요.',{exact:true}).waitFor();assert.equal(await p.locator('.photo-circle img').count(),0);await dialog.getByRole('button',{name:'확인'}).click();assert.equal(storedPhoto,null)}else assert.equal(storedPhoto,imageUrl);
   assert.deepEqual(calls.slice(-4),fail?['members','auth/login','images','auth/logout']:['auth/login','images','members/me/profile-image','auth/logout']);
-  await link('로그인하기').click();await p.locator('input[type=email]').fill('new@example.org');await p.locator('input[type=password]').fill('example-password');await button('로그인').click();await link('MY로 이동').click();await p.getByText('새로운이웃',{exact:true}).waitFor();
+  await link('로그인하기').click();await p.locator('input[type=email]').fill('new@example.org');await p.locator('input[type=password]').fill('example-password');await button('로그인').click();await p.getByText('위치 권한이 필요해요',{exact:true}).waitFor();await link('MY로 이동').click();await p.getByText('새로운이웃',{exact:true}).waitFor();
   assert.equal(await p.locator('.profileline img').count(),fail?0:1);if(!fail)await p.locator('.profileline img').evaluate(img=>img.decode());
   assert.deepEqual(errors,[]);assert.equal(calls.filter(c=>c==='members').length,1);await p.close();
  }
