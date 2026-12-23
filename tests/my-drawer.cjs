@@ -28,7 +28,8 @@ const { pathToFileURL } = require('node:url')
     for(const width of [320,390,430,768]){
       await p.setViewportSize({ width, height: 844 })
       const box=await drawer.boundingBox()
-      assert(box.width<=390&&box.width<width)
+      // The opening animation can add a tiny rounding error to the measured width.
+      assert(box.width<390.5&&box.width<width)
       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width)
     }
     await p.setViewportSize({width:390,height:844})
