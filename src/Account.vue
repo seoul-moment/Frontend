@@ -1,5 +1,5 @@
 <script setup>
-import {ref,reactive,computed,watch,onBeforeUnmount} from 'vue'
+import {ref,reactive,computed,watch,onMounted,onBeforeUnmount} from 'vue'
 import {useRoute,useRouter,onBeforeRouteLeave} from 'vue-router'
 import {api,demo,message,session,time} from './api'
 import {useApp,gps,validateImage} from './store'
@@ -87,8 +87,11 @@ async function signup(){
  }
  done.value=true
 }
-async function login(){await a.login(f.email,f.password);router.replace({path:'/location',query:{next:next.value}})}
-async function locate(){locationCode.value='';await a.locate();await router.replace(next.value)}
+async function login(){await a.login(f.email,f.password);router.replace({path:'/location',query:{next:next.value,...(!demo?{auto:'1'}:{})}})}
+async function locate(){locationCode.value='';await a.locate();if(route.path==='/location'&&a.user)await router.replace(next.value)}
+onMounted(()=>{
+ if(!props.drawer&&!demo&&route.path==='/location'&&route.query.auto==='1'&&a.user)void run(locate)
+})
 async function leave(){await a.logout();router.replace('/login')}
 async function checkRegisteredZone(){locationBusy.value=true;try{
  if(demo)await new Promise(r=>setTimeout(r,450));const c=demo?mockPoint():await gps()
@@ -157,7 +160,7 @@ async function withdraw(){if(!f.password)throw Error('비밀번호를 입력해 
  <div class="state-block tall">
   <span class="state-icon"><I :n="busy?'LoaderCircle':locationCode==='GPS_DENIED'?'ShieldCheck':err?'RefreshCw':'MapPin'" :class="{spin:busy}" s="29"/></span>
   <h2>{{busy?'위치를 확인하고 있어요':locationCode==='Z_003'?'서울에서만 이용할 수 있어요':locationCode==='GPS_DENIED'?'위치 권한이 필요해요':err?'현재 위치를 찾지 못했어요':'현재 위치를 확인해 주세요'}}</h2>
-  <p>{{busy?'잠시만 기다려 주세요.':err||'지금 계신 구의 동네 글과 AI 추천을 보여드려요.'}}</p>
+  <p>{{busy?(demo?'잠시만 기다려 주세요.':'브라우저에서 위치 권한을 요청하면 허용해 주세요.'):err||'지금 계신 구의 동네 글과 AI 추천을 보여드려요.'}}</p>
   <button class="primary" :disabled="busy" :aria-busy="busy" @click="run(locate)">{{busy?'확인 중':err?'위치 다시 확인':'현재 위치 확인'}}</button>
   <RouterLink class="textbtn" to="/me">MY로 이동</RouterLink>
   <small v-if="demo">시연 좌표로 위치를 확인합니다.</small>

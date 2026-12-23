@@ -28,7 +28,7 @@ const click=name=>p.getByRole('button',{name,exact:true}).click(),text=t=>p.getB
 const write=async t=>{await p.getByRole('textbox',{name:'댓글',exact:true}).fill(t);await click('댓글 등록')}
 
 // 댓글을 불러오지 못해도 글은 보이고, 다시 불러올 수 있다.
-await p.goto('http://localhost:3000/');await p.locator('[type=email]').fill('test@example.org');await p.locator('[type=password]').fill('example-password');await click('로그인');await click('현재 위치 확인');await p.locator('.postrow a').click()
+await p.goto('http://localhost:3000/');await p.locator('[type=email]').fill('test@example.org');await p.locator('[type=password]').fill('example-password');await click('로그인');await p.locator('.postrow a').click()
 await text('잠시 후 다시 시도해 주세요.');assert.equal(await p.locator('.fulltext').innerText(),'동네 글');assert.equal(await p.getByText('첫 댓글을 남겨 보세요.').count(),0)
 list=success({comments:[first(),comment(3,'배지 없는 댓글',{residentType:undefined})]});await click('댓글 다시 불러오기');await text('댓글 3');await p.locator('.detail-post').getByText('수정됨').waitFor()
 

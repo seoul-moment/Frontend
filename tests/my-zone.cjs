@@ -19,7 +19,11 @@ const click=name=>p.getByRole('button',{name,exact:true}).click(),text=t=>p.getB
 const move=(latitude,longitude)=>p.context().setGeolocation({latitude,longitude}),dialog=p.getByRole('dialog')
 const confirm=()=>dialog.getByRole('button',{name:'변경하기'}).click()
 
-await p.goto('http://localhost:3000/');await p.locator('[type=email]').fill('test@example.org');await p.locator('[type=password]').fill('example-password');await click('로그인')
+await p.addInitScript(()=>{
+ const gps=navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);let first=true
+ navigator.geolocation.getCurrentPosition=(success,error,options)=>{if(first){first=false;error({code:1})}else gps(success,error,options)}
+})
+await p.goto('http://localhost:3000/');await p.locator('[type=email]').fill('test@example.org');await p.locator('[type=password]').fill('example-password');await click('로그인');await text('위치 권한이 필요해요')
 await p.getByRole('link',{name:'MY로 이동'}).click();await p.getByRole('link',{name:/우리 동네/}).click();await registered('성동구')
 
 // 바꿀 수 없는 위치에서는 변경 요청을 보내지 않는다.

@@ -23,7 +23,7 @@ if(name==='posts/77')return r.fulfill(success({...source,zoneName:'성동구',im
 if(name==='ai/questions'&&req.method()==='POST'){asked.push(req.postDataJSON());if(reply==='hold'){held=r;return}return r.fulfill(reply)}
 errors.push(name);return r.abort()})
 const input=p.getByRole('textbox',{name:'AI 질문'}),click=name=>p.getByRole('button',{name,exact:true}).click(),text=t=>p.getByText(t,{exact:true}).waitFor()
-const login=async()=>{await p.locator('[type=email]').fill('test@example.org');await p.locator('[type=password]').fill('example-password');await click('로그인');await click('현재 위치 확인');await p.getByRole('link',{name:'설이',exact:true}).click();await p.locator('.chat-welcome').waitFor()}
+const login=async()=>{await p.locator('[type=email]').fill('test@example.org');await p.locator('[type=password]').fill('example-password');await click('로그인');await p.getByRole('link',{name:'설이',exact:true}).click();await p.locator('.chat-welcome').waitFor()}
 const ask=async(q,result)=>{reply=result;await input.fill(q);await click('질문하기')}
 
 await p.goto('http://localhost:3000/');await login()

@@ -26,7 +26,7 @@ const click=name=>p.getByRole('button',{name,exact:true}).click(),link=name=>p.g
 const until=async check=>{for(let i=0;i<100&&!check();i++)await p.waitForTimeout(20);assert(check())}
 
 // 홈 인기순: 서버 순서대로 보여주고 다음 글을 이어 붙인다.
-await p.goto('http://localhost:3000/');await p.locator('[type=email]').fill('test@example.org');await p.locator('[type=password]').fill('example-password');await click('로그인');await click('현재 위치 확인')
+await p.goto('http://localhost:3000/');await p.locator('[type=email]').fill('test@example.org');await p.locator('[type=password]').fill('example-password');await click('로그인')
 await text('최신 글');assert.equal(popular.length,0);await click('인기순');await text('좋아요 많은 글');assert.deepEqual(await contents(),['좋아요 많은 글','그다음 글'])
 sorted=page([item(8,'그다음 글',4),item(2,'좋아요 적은 글')]);await click('다음 글 보기');await text('좋아요 적은 글');assert.deepEqual(await contents(),['좋아요 많은 글','그다음 글','좋아요 적은 글']);assert.deepEqual(popular,[['성동구',null],['성동구','8']])
 await click('최신순');assert.deepEqual(await contents(),['최신 글'])

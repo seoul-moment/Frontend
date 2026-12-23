@@ -22,7 +22,12 @@ errors.push(name);return r.abort()})
 const click=name=>p.getByRole('button',{name,exact:true}).click(),text=t=>p.getByText(t,{exact:true}).waitFor()
 
 // 위치 확인 전에는 요청하지 않고, 위치를 확인하면 내가 쓴 글로 돌아온다.
+await p.addInitScript(()=>{
+ const gps=navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);let first=true
+ navigator.geolocation.getCurrentPosition=(success,error,options)=>{if(first){first=false;error({code:1})}else gps(success,error,options)}
+})
 await p.goto('http://localhost:3000/');await p.locator('[type=email]').fill('test@example.org');await p.locator('[type=password]').fill('example-password');await click('로그인')
+await text('위치 권한이 필요해요');assert.equal(await p.getByRole('button',{name:'위치 다시 확인',exact:true}).isEnabled(),true)
 await p.getByRole('link',{name:'MY로 이동'}).click();await p.getByRole('link',{name:'내가 쓴 글'}).click();await text('현재 위치를 확인해 주세요');assert.equal(queries.length,0)
 await p.getByRole('link',{name:'위치 확인하기'}).click();await click('현재 위치 확인');await p.waitForURL('**/me/posts')
 
