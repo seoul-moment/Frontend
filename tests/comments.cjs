@@ -51,14 +51,16 @@ await row('새 댓글').getByRole('button',{name:'답글'}).click();await text('
 assert.deepEqual(sent,[{content:'새 댓글',parentCommentId:null},{content:'새 답글',parentCommentId:9}])
 
 // 답글에도 답글을 작성할 수 있으며, 서버가 원 댓글 아래에 저장하고 대상 멘션을 보존한다.
-const nestedReply=comment(11,'@이웃 대댓글에도 답글',{parentCommentId:9,mine:true})
+const nestedReply=comment(11,'@이웃 대댓글에도 답글\n두 번째 줄',{parentCommentId:9,mine:true})
 await row('새 답글').getByRole('button',{name:'답글',exact:true}).click();await text('@이웃에게 답글')
 assert.equal(await p.getByRole('textbox',{name:'댓글',exact:true}).getAttribute('maxlength'),'496')
 await click('답글 취소');assert.equal(await p.getByRole('textbox',{name:'댓글',exact:true}).getAttribute('maxlength'),'500')
 await row('새 답글').getByRole('button',{name:'답글',exact:true}).click();await text('@이웃에게 답글')
 list=success({comments:[first(),comment(9,'새 댓글',{mine:true,replies:[comment(10,'새 답글',{parentCommentId:9,mine:true}),nestedReply]})]})
-await write('대댓글에도 답글');await row('@이웃 대댓글에도 답글').waitFor();assert.equal(await row('@이웃 대댓글에도 답글').getAttribute('class'),'comment nested');await text('댓글 5')
-assert.deepEqual(sent.at(-1),{content:'@이웃 대댓글에도 답글',parentCommentId:10})
+const replyEditor=p.getByRole('textbox',{name:'댓글',exact:true});await replyEditor.fill('대댓글에도 답글');const initialHeight=(await replyEditor.boundingBox()).height
+await replyEditor.press('Shift+Enter');await p.keyboard.insertText('두 번째 줄');assert.equal(await replyEditor.inputValue(),'대댓글에도 답글\n두 번째 줄');assert.equal(sent.length,2);assert((await replyEditor.boundingBox()).height>initialHeight)
+await replyEditor.press('Enter');await row('@이웃 대댓글에도 답글').waitFor();assert.equal(await row('@이웃 대댓글에도 답글').getAttribute('class'),'comment nested');await text('댓글 5')
+assert.deepEqual(sent.at(-1),{content:'@이웃 대댓글에도 답글\n두 번째 줄',parentCommentId:10});assert.match(await row('@이웃 대댓글에도 답글').locator('p').innerText(),/대댓글에도 답글\n두 번째 줄/)
 
 // 수정: 쓰던 글을 보관했다가 돌려주고, 바뀐 내용이 없으면 요청하지 않는다.
 sent.length=0;const editor=p.getByRole('textbox',{name:'댓글',exact:true}),openEdit=async t=>{await row(t).getByRole('button',{name:'내 댓글 더보기'}).click();await click('댓글 수정');await text('댓글 수정 중')}
