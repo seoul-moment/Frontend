@@ -1,6 +1,7 @@
 import {defineStore} from 'pinia'
 import {api,demo,session,message,time} from './api'
 import {mockPoint,demoIndex} from './demo/gps'
+import {useSearch} from './search'
 let cancel=new AbortController(),serial=0,toastTimer
 const pause=(ms=450)=>new Promise(r=>setTimeout(r,ms))
 // DOMException codes (timeout) are numbers.
@@ -142,7 +143,7 @@ export const useApp=defineStore('app',{
   async upload(file){validateImage(file);if(demo){await pause(350);if(this.scenario==='upload-error'){this.scenario='';throw error('사진을 올리지 못했어요.',502)}return URL.createObjectURL(file)}const form=new FormData();form.append('file',file);return (await api('/images',{method:'POST',body:form})).imageUrl},
   async savePost(id,content,imageUrls){
    await this.verifyCurrentZone()
-   if(!demo){const result=await this.request(id?'/posts/'+id:'/posts',{method:id?'PATCH':'POST',body:{content,imageUrls}});this.posts=[];return id||result.postId}
+   if(!demo){const result=await this.request(id?'/posts/'+id:'/posts',{method:id?'PATCH':'POST',body:{content,imageUrls}});this.dropPosts();return id||result.postId}
    if(!id&&this.until)throw Error(time(this.until,true)+'부터 다시 쓸 수 있어요.')
    await pause(350)
    const p=id?await this.post(id):{postId:Date.now(),zoneName:this.name,createdAt:new Date().toISOString(),authorNickname:this.user.nickname,authorProfileImageUrl:this.user.profileImageUrl,residentType:this.user.zone===this.name?'RESIDENT':'VISITOR',mine:true,commentCount:0,likeCount:0,topic:'일상'}
@@ -150,9 +151,11 @@ export const useApp=defineStore('app',{
    if(!id){this.area.posts.unshift(p);this.posts=this.area.posts}
    return p.postId
   },
-  async remove(id){if(!demo){await this.request('/posts/'+id,{method:'DELETE'});this.posts=[];return}const ix=this.area.posts.findIndex(p=>p.postId===Number(id));if(ix>=0)this.area.posts.splice(ix,1);this.posts=this.area.posts},
-  // Keep the feed in step with the detail page.
-  syncPost(p){const item=this.posts.find(x=>x.postId===p.postId);if(item)Object.assign(item,{liked:p.liked,likeCount:p.likeCount,commentCount:p.commentCount})},
+  async remove(id){if(!demo){await this.request('/posts/'+id,{method:'DELETE'});this.dropPosts();return}const ix=this.area.posts.findIndex(p=>p.postId===Number(id));if(ix>=0)this.area.posts.splice(ix,1);this.posts=this.area.posts},
+  // Loaded posts are out of date; the feed and the search load again on the next visit.
+  dropPosts(){this.posts=[];useSearch().clear()},
+  // Keep the feed and the search results in step with the detail page.
+  syncPost(p){for(const item of [...this.posts,...useSearch().posts])if(item.postId===p.postId)Object.assign(item,{liked:p.liked,likeCount:p.likeCount,commentCount:p.commentCount})},
   async fetchComments(p){
    const {comments}=await this.request('/posts/'+p.postId+'/comments')
    const list=comments.flatMap(c=>[c,...c.replies]).map(c=>({id:c.commentId,parent:c.parentCommentId,nickname:c.authorNickname,image:c.authorProfileImageUrl,residentType:c.residentType,content:c.content,mine:c.mine,edited:c.edited,at:time(c.createdAt,true)}))

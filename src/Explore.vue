@@ -1,32 +1,25 @@
 <script setup>
-import {computed,onBeforeUnmount,onMounted,reactive,ref,watch} from 'vue'
+import {computed,onMounted,ref,watch} from 'vue'
 import {useApp} from './store'
 import {demo} from './api'
-import {usePostList} from './postList'
+import {useSearch} from './search'
 import PageTitle from './PageTitle.vue'
 import PostCard from './PostCard.vue'
-const a=useApp(),query=ref(a.search||''),keyword=computed(()=>query.value.trim())
+const a=useApp(),found=useSearch(),query=ref(a.search||''),keyword=computed(()=>query.value.trim())
 const places=computed(()=>demo?(a.area?.places||[]):(a.places||[]))
 const topics=computed(()=>demo&&a.scenario!=='no-trends'?Object.entries(a.posts.reduce((m,p)=>(m[p.topic]=(m[p.topic]||0)+1,m),{})).sort((x,y)=>y[1]-x[1]).slice(0,4):[])
-const found=reactive(usePostList(()=>'/posts?size=20&keyword='+encodeURIComponent(keyword.value)))
 const view=computed(()=>!demo&&keyword.value?found:{busy:a.busy,error:a.error,more:demo&&a.more,load:a.feed})
 const matches=computed(()=>demo?a.posts.filter(p=>[p.content,p.authorNickname,p.topic].some(t=>String(t||'').includes(keyword.value))):found.posts)
 const shown=computed(()=>keyword.value?matches.value:a.posts.slice(0,5))
-let timer
 function search(value){query.value=value;a.search=value}
-// Wait for typing to pause; show the loading state right away.
-function find(delay){
- clearTimeout(timer);found.reset()
- if(demo||!keyword.value)return
- found.busy=true;timer=setTimeout(()=>found.load(),delay)
-}
-watch(keyword,()=>find(300))
+// Enter searches the same keyword again. Ignore the Enter that completes a Korean syllable.
+function submit(e){if(!e.isComposing)found.find(keyword.value,{force:true})}
+watch(keyword,value=>found.find(value,{delay:300}))
 // App remounts this page when the district changes.
-onMounted(()=>{if(!a.posts.length)a.feed();a.loadPlaces();find(0)})
-onBeforeUnmount(()=>clearTimeout(timer))
+onMounted(()=>{if(!a.posts.length)a.feed();a.loadPlaces();found.find(keyword.value)})
 </script>
 <template><section><PageTitle title="동네 탐색" back-to="/" :zone="a.name"/>
- <div class="pad"><label class="filter"><I n="Search" s="20"/><input type="search" :value="query" @input="search($event.target.value)" maxlength="50" :placeholder="a.name+' 장소·게시글 검색'" aria-label="현재 구 게시글 검색"/></label>
+ <div class="pad"><label class="filter"><I n="Search" s="20"/><input type="search" :value="query" @input="search($event.target.value)" @keydown.enter="submit" maxlength="50" :placeholder="a.name+' 장소·게시글 검색'" aria-label="현재 구 게시글 검색"/></label>
  <template v-if="!keyword">
   <template v-if="demo"><h2 v-if="places.length" class="section-title">인기 장소</h2><div class="place-grid"><button v-for="place in places" :key="place.name" @click="search(place.keyword||place.name)"><img :src="place.image" alt="" loading="lazy"/><b>{{place.name}}</b></button></div></template>
   <template v-else-if="places.length||a.placesBusy||a.placesError"><h2 class="section-title">인기 장소</h2>

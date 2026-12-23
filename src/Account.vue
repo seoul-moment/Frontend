@@ -107,12 +107,12 @@ async function changeRegisteredZone(name){
  finally{confirmType.value=''}
  a.user.zone=name;a.toast('등록 동네를 변경했어요.')
 }
-async function updateNickname(){if(!validate('nickname'))return;if(checks.nickname!==f.nickname&&!(await check('nickname')))return;if(!demo)await api('/members/me/nickname',{method:'PATCH',body:{nickname:f.nickname}});a.user.nickname=f.nickname;if(demo)for(const d of a.districts)for(const p of d.posts.filter(p=>p.mine))p.authorNickname=f.nickname;a.toast('닉네임을 변경했어요.');router.push('/me')}
+async function updateNickname(){if(!validate('nickname'))return;if(checks.nickname!==f.nickname&&!(await check('nickname')))return;if(!demo)await api('/members/me/nickname',{method:'PATCH',body:{nickname:f.nickname}});a.user.nickname=f.nickname;if(!demo)a.dropPosts();else for(const d of a.districts)for(const p of d.posts.filter(p=>p.mine))p.authorNickname=f.nickname;a.toast('닉네임을 변경했어요.');router.push('/me')}
 async function updatePassword(){if(f.newPassword.length<8||f.newPassword!==f.confirm)throw Error('새 비밀번호와 확인 입력을 확인해 주세요.');if(!demo)await api('/members/me/password',{method:'PATCH',body:{currentPassword:f.password,newPassword:f.newPassword}});await a.logout(false);router.replace('/login');a.toast('비밀번호를 변경했어요. 다시 로그인해 주세요.')}
 // 바뀐 프로필 사진을 내 정보와 이미 받아 둔 글 목록에 반영한다.
 function applyProfilePhoto(url){
  a.user.profileImageUrl=url
- if(!demo){a.posts=[];return}
+ if(!demo){a.dropPosts();return}
  if(a.demoAccount?.email===a.user.email)a.demoAccount.profileImageUrl=url
  for(const d of a.districts)for(const p of d.posts.filter(p=>p.mine))p.authorProfileImageUrl=url
 }
