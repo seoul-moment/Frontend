@@ -18,6 +18,7 @@ const zone=zones[h['x-latitude']];if(!zone||!h['x-longitude'])errors.push('위�
 if(name==='locations/current')return r.fulfill(success({inServiceArea:true,...zone}))
 if(name==='ai/briefing')return r.fulfill(success({summary:'브리핑',generatedAt:'2026-12-20T11:15:00+09:00'}))
 if(name==='posts')return r.fulfill(success({posts:[],hasNext:false,nextCursor:null}))
+if(name==='posts/77/comments')return r.fulfill(success({comments:[]}))
 if(name==='posts/77')return r.fulfill(success({...source,zoneName:'성동구',imageUrls:[],likeCount:0,commentCount:0,mine:false}))
 if(name==='ai/questions'&&req.method()==='POST'){asked.push(req.postDataJSON());if(reply==='hold'){held=r;return}return r.fulfill(reply)}
 errors.push(name);return r.abort()})

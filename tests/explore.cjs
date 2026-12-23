@@ -16,6 +16,7 @@ const zone=zones[h['x-latitude']];if(!zone||!h['x-longitude'])errors.push('위�
 if(name==='locations/current')return r.fulfill(success({inServiceArea:true,...zone}))
 if(name==='ai/briefing')return r.fulfill(success({summary:'브리핑',generatedAt:'2026-12-20T11:15:00+09:00'}))
 if(name==='ai/popular-places')return r.fulfill(places)
+if(name==='posts/31/comments')return r.fulfill(success({comments:[]}))
 if(name==='posts/31')return r.fulfill(success({...item(31,'서울숲 산책'),zoneName:'성동구',imageUrls:[],mine:false}))
 if(name==='posts'){if(q.get('sort')==='POPULAR'){popular.push([zone.zoneName,q.get('cursor')]);return r.fulfill(sorted)}
 if(q.has('keyword')){searches.push([q.get('keyword'),q.get('cursor')]);const result=found(q.get('keyword'));return result instanceof Promise?r.fulfill(await result).catch(()=>{}):r.fulfill(result)}

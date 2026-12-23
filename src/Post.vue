@@ -6,12 +6,23 @@ import {useRouter,useRoute} from 'vue-router'
 import PageTitle from './PageTitle.vue'
 import ImageGallery from './ImageGallery.vue'
 const a=useApp(),router=useRouter(),route=useRoute(),p=ref(),err=ref(''),status=ref(0),busy=ref(false),content=ref(''),reply=ref(null),modal=ref(''),target=ref(null),input=ref()
-const comments=computed(()=>p.value?a.listComments(p.value):[])
+const loaded=ref([]),commentsBusy=ref(false),commentsError=ref(''),liking=ref(false)
+const comments=computed(()=>!demo?loaded.value:p.value?a.listComments(p.value):[])
 const ordered=computed(()=>comments.value.filter(c=>!c.parent).flatMap(c=>[c,...comments.value.filter(x=>x.parent===c.id)]))
-onMounted(async()=>{try{if(demo&&a.scenario==='post-forbidden')throw Object.assign(Error('현재 위치에서 열 수 없어요.'),{status:403});p.value=await a.post(route.params.id)}catch(e){err.value=message(e);status.value=e.status||0}})
+onMounted(async()=>{try{if(demo&&a.scenario==='post-forbidden')throw Object.assign(Error('현재 위치에서 열 수 없어요.'),{status:403});p.value=await a.post(route.params.id);loadComments()}catch(e){err.value=message(e);status.value=e.status||0}})
+let latest=0
+async function loadComments(){
+ if(demo)return
+ const id=++latest;commentsBusy.value=true;commentsError.value=''
+ try{const list=await a.fetchComments(p.value);if(id===latest)loaded.value=list}
+ catch(e){if(id===latest)commentsError.value=message(e)}
+ finally{if(id===latest)commentsBusy.value=false}
+}
+async function like(){if(liking.value)return;liking.value=true;try{await a.toggleLike(p.value)}catch(e){const text=message(e);if(text)a.toast(text)}finally{liking.value=false}}
+function photoOf(c){const url=demo?c.mine&&a.user.profileImageUrl:c.image;return url!=='/images/default-profile.png'&&url}
 function answer(c){reply.value=c;input.value?.focus()}
-async function send(){if(busy.value||!content.value.trim())return;busy.value=true;err.value='';try{await a.addComment(p.value,content.value.trim(),reply.value?.parent||reply.value?.id);content.value='';reply.value=null;if(!demo)a.toast('댓글을 등록했어요. 댓글 목록 조회 기능은 준비 중이에요.')}catch(e){err.value=message(e)}finally{busy.value=false}}
-async function remove(){busy.value=true;try{if(modal.value==='delete'){await a.remove(p.value.postId);modal.value='';a.toast('글을 삭제했어요.');router.replace('/')}else{await a.deleteComment(p.value,target.value);modal.value=''}}catch(e){err.value=message(e)}finally{busy.value=false}}
+async function send(){if(busy.value||!content.value.trim())return;busy.value=true;err.value='';try{await a.addComment(p.value,content.value.trim(),reply.value?.parent||reply.value?.id);content.value='';reply.value=null;if(!demo){a.toast('댓글을 등록했어요.');loadComments()}}catch(e){err.value=message(e)}finally{busy.value=false}}
+async function remove(){busy.value=true;try{if(modal.value==='delete'){await a.remove(p.value.postId);modal.value='';a.toast('글을 삭제했어요.');router.replace('/')}else{await a.deleteComment(p.value,target.value);modal.value='';if(reply.value?.id===target.value.id)reply.value=null;loadComments()}}catch(e){err.value=message(e)}finally{busy.value=false}}
 </script>
 <template><section class="detail">
  <PageTitle title="게시글" :zone="a.name"/>
@@ -22,14 +33,16 @@ async function remove(){busy.value=true;try{if(modal.value==='delete'){await a.r
    <div class="row by"><span class="person" :class="{visitor:p.residentType==='VISITOR'}"><img v-if="p.authorProfileImageUrl&&p.authorProfileImageUrl!=='/images/default-profile.png'" :src="p.authorProfileImageUrl" alt=""/><I v-else n="UserRound" s="18"/></span><b>{{p.authorNickname}}</b><span class="role" :class="{visitor:p.residentType==='VISITOR'}">{{p.residentType==='RESIDENT'?'주민':'방문객'}}</span><time>{{time(p.createdAt)}}</time><button v-if="p.mine" class="icon-button push" aria-label="내 글 더보기" @click="modal='menu'"><I n="Ellipsis"/></button></div>
    <p class="fulltext">{{p.content}}</p>
    <ImageGallery v-if="p.imageUrls?.length" :images="p.imageUrls"/>
-   <div class="counts"><button :aria-pressed="!!p.liked" :disabled="!demo" :class="{liked:p.liked}" @click="a.toggleLike(p)" aria-label="좋아요"><I n="Heart" s="19"/> {{p.likeCount}}</button><span><I n="MessageCircle" s="19"/> {{p.commentCount??comments.length}}</span></div>
+   <div class="counts"><button :aria-pressed="!!p.liked" :disabled="liking" :class="{liked:p.liked}" @click="like" aria-label="좋아요"><I n="Heart" s="19"/> {{p.likeCount}}</button><span><I n="MessageCircle" s="19"/> {{p.commentCount??comments.length}}</span></div>
   </article>
-  <div class="comments page"><h2>댓글 {{demo?comments.length:''}}</h2><small v-if="!demo">댓글 목록은 준비 중이에요. 댓글 작성은 가능합니다.</small>
+  <div class="comments page"><h2>댓글 {{demo||comments.length?comments.length:''}}</h2>
+   <div v-if="commentsError"><p class="error">{{commentsError}}</p><button class="textbtn" @click="loadComments">댓글 다시 불러오기</button></div>
+   <p v-else-if="commentsBusy&&!ordered.length" class="loading-line" role="status"><I n="LoaderCircle" s="18" class="spin"/> 댓글을 불러오고 있어요</p>
    <p v-else-if="!ordered.length" class="muted">첫 댓글을 남겨 보세요.</p>
-   <div v-for="c in ordered" :key="c.id" class="comment" :class="{nested:c.parent}"><template v-if="c.deleted"><small>삭제된 댓글입니다.</small></template><template v-else><div class="row by"><span class="person small"><img v-if="c.mine&&a.user.profileImageUrl&&a.user.profileImageUrl!=='/images/default-profile.png'" :src="a.user.profileImageUrl" alt=""/><I v-else n="UserRound" s="14"/></span><b>{{c.nickname}}</b><span class="role" :class="{visitor:c.residentType==='VISITOR'}">{{c.residentType==='RESIDENT'?'주민':'방문객'}}</span><time>{{c.at}}</time><button v-if="c.mine" class="icon-button push" aria-label="내 댓글 삭제" @click="target=c;modal='comment'"><I n="Ellipsis" s="18"/></button></div><p>{{c.content}} <button v-if="!c.parent" class="textbtn" @click="answer(c)">답글</button></p></template></div>
+   <div v-for="c in ordered" :key="c.id" class="comment" :class="{nested:c.parent}"><template v-if="c.deleted"><small>삭제된 댓글입니다.</small></template><template v-else><div class="row by"><span class="person small"><img v-if="photoOf(c)" :src="photoOf(c)" alt=""/><I v-else n="UserRound" s="14"/></span><b>{{c.nickname}}</b><span v-if="c.residentType" class="role" :class="{visitor:c.residentType==='VISITOR'}">{{c.residentType==='RESIDENT'?'주민':'방문객'}}</span><time>{{c.at}}</time><button v-if="c.mine" class="icon-button push" aria-label="내 댓글 삭제" @click="err='';target=c;modal='comment'"><I n="Ellipsis" s="18"/></button></div><p>{{c.content}} <button v-if="!c.parent" class="textbtn" @click="answer(c)">답글</button></p></template></div>
    <p v-if="err" class="error" role="alert">{{err}}</p>
   </div>
   <form class="detail-composer" @submit.prevent="send"><div v-if="reply" class="reply-to row"><span>@{{reply.nickname}}에게 답글</span><button type="button" class="icon-button push" aria-label="답글 취소" @click="reply=null"><I n="X" s="16"/></button></div><div class="composer-line"><input ref="input" v-model="content" maxlength="500" aria-label="댓글" placeholder="댓글을 입력하세요 (500자)"/><button class="send" aria-label="댓글 등록" :disabled="busy||!content.trim()"><I n="SendHorizontal" s="20"/></button></div></form>
  </template>
- <div v-if="modal" class="modal-shade" @click.self="modal=''"><section v-if="modal==='menu'" class="modal sheet" role="dialog" aria-modal="true" aria-label="내 글 더보기"><RouterLink class="setting" :to="'/posts/'+p.postId+'/edit'"><I n="Pencil"/> 글 수정</RouterLink><button class="setting" @click="modal='delete'"><I n="Trash2"/> 글 삭제</button><button class="outline" @click="modal=''">취소</button></section><section v-else class="modal" role="dialog" aria-modal="true" aria-label="삭제 확인"><h2>{{modal==='delete'?'이 글을 삭제할까요?':'댓글을 삭제할까요?'}}</h2><p>{{modal==='delete'?'달린 댓글도 모두 삭제돼요.':'이 댓글에 달린 답글은 남아요.'}}</p><p v-if="err" class="error">{{err}}</p><div class="row buttons"><button class="outline" @click="modal=''">취소</button><button class="danger" :disabled="busy" @click="remove">삭제</button></div></section></div>
+ <div v-if="modal" class="modal-shade" @click.self="modal=''"><section v-if="modal==='menu'" class="modal sheet" role="dialog" aria-modal="true" aria-label="내 글 더보기"><RouterLink class="setting" :to="'/posts/'+p.postId+'/edit'"><I n="Pencil"/> 글 수정</RouterLink><button class="setting" @click="modal='delete'"><I n="Trash2"/> 글 삭제</button><button class="outline" @click="modal=''">취소</button></section><section v-else class="modal" role="dialog" aria-modal="true" aria-label="삭제 확인"><h2>{{modal==='delete'?'이 글을 삭제할까요?':'댓글을 삭제할까요?'}}</h2><p>{{modal==='delete'?'달린 댓글도 모두 삭제돼요.':demo?'이 댓글에 달린 답글은 남아요.':comments.some(c=>c.parent===target.id)?'달린 답글도 모두 삭제돼요.':'삭제하면 되돌릴 수 없어요.'}}</p><p v-if="err" class="error">{{err}}</p><div class="row buttons"><button class="outline" @click="modal=''">취소</button><button class="danger" :disabled="busy" @click="remove">삭제</button></div></section></div>
 </section></template>
